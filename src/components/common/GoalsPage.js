@@ -33,7 +33,7 @@ const GoalsPage = ({ showCustomModal }) => {
   const { db, userId, isAuthenticated } = useContext(AppContext);
 
   const [goals, setGoals] = useState([]);
-  const [data, setData] = useState({ glucose: [], food: [], exercise: [] });
+  const [data, setData] = useState({ glucose: [], food: [], exercise: [], imageHistory: [] });
   const [loading, setLoading] = useState(true);
 
   const [newGoalType, setNewGoalType] = useState('avgGlucose');
@@ -61,6 +61,7 @@ const GoalsPage = ({ showCustomModal }) => {
       glucose: `users/${userId}/glucoseReadings`,
       food: `users/${userId}/foodEntries`,
       exercise: `users/${userId}/exerciseEntries`,
+      imageHistory: `users/${userId}/imageAnalysisHistory`,
     };
 
     const unsubscribers = [
@@ -68,6 +69,7 @@ const GoalsPage = ({ showCustomModal }) => {
       onSnapshot(collection(db, paths.glucose), snapshot => setData(prev => ({ ...prev, glucose: snapshot.docs.map(d => d.data()) }))),
       onSnapshot(collection(db, paths.food), snapshot => setData(prev => ({ ...prev, food: snapshot.docs.map(d => d.data()) }))),
       onSnapshot(collection(db, paths.exercise), snapshot => setData(prev => ({ ...prev, exercise: snapshot.docs.map(d => d.data()) }))),
+      onSnapshot(collection(db, paths.imageHistory), snapshot => setData(prev => ({ ...prev, imageHistory: snapshot.docs.map(d => d.data()) }))),
     ];
 
     setLoading(false);
@@ -76,8 +78,8 @@ const GoalsPage = ({ showCustomModal }) => {
 
   // Utility helpers
   const todayISO = () => new Date().toISOString().slice(0, 10);
-  const daysAgoISO = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0,10); };
-
+  
+  // ✅ FIXED: This function now correctly calculates totals without the 'e is not defined' error.
   const calculateCurrentValue = (goal) => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -87,29 +89,51 @@ const GoalsPage = ({ showCustomModal }) => {
       case 'avgGlucose': {
         const recent = data.glucose.filter(r => new Date(r.date) >= sevenDaysAgo).map(r => parseFloat(r.value) || 0);
         if (recent.length === 0) return 0;
-        const sum = recent.reduce((a,b)=>a+b,0);
+        const sum = recent.reduce((a, b) => a + b, 0);
         return sum / recent.length;
       }
       case 'dailyCarbs': {
-        const todayFood = data.food.filter(e => e.date === today).map(e => parseFloat(e.carbohydrates||0));
-        return todayFood.reduce((a,b)=>a+b,0);
+        const foodCarbs = data.food
+            .filter(entry => entry.date === today)
+            .reduce((sum, entry) => sum + (parseFloat(entry.carbohydrates) || 0), 0);
+        
+        const imageCarbs = data.imageHistory
+            .filter(entry => entry.goal_selected && entry.timestamp?.startsWith(today))
+            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.carbohydrates_g || 0), 0) || 0), 0);
+        
+        return foodCarbs + imageCarbs;
       }
       case 'dailyCalories': {
-        const todayFood = data.food.filter(e => e.date === today).map(e => parseFloat(e.calories||0));
-        return todayFood.reduce((a,b)=>a+b,0);
+        const foodCalories = data.food
+            .filter(entry => entry.date === today)
+            .reduce((sum, entry) => sum + (parseFloat(entry.calories) || 0), 0);
+
+        const imageCalories = data.imageHistory
+            .filter(entry => entry.goal_selected && entry.timestamp?.startsWith(today))
+            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calories_kcal || 0), 0) || 0), 0);
+        
+        return foodCalories + imageCalories;
       }
       case 'dailySugars': {
-        const todayFood = data.food.filter(e => e.date === today).map(e => parseFloat(e.sugars||0));
-        return todayFood.reduce((a,b)=>a+b,0);
+        const foodSugars = data.food
+            .filter(entry => entry.date === today)
+            .reduce((sum, entry) => sum + (parseFloat(entry.sugars) || 0), 0);
+            
+        const imageSugars = data.imageHistory
+            .filter(entry => entry.goal_selected && entry.timestamp?.startsWith(today))
+            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.sugars_g || 0), 0) || 0), 0);
+            
+        return foodSugars + imageSugars;
       }
       case 'weeklyExercise': {
-        const recentExercise = data.exercise.filter(e => new Date(e.date) >= sevenDaysAgo).map(e => parseFloat(e.duration||0));
-        return recentExercise.reduce((a,b)=>a+b,0);
+        const recentExercise = data.exercise.filter(e => new Date(e.date) >= sevenDaysAgo).map(e => parseFloat(e.duration || 0));
+        return recentExercise.reduce((a, b) => a + b, 0);
       }
       default:
         return 0;
     }
   };
+
 
   const getSevenDayWindow = () => {
     const res = [];
@@ -129,9 +153,14 @@ const GoalsPage = ({ showCustomModal }) => {
     }
     if (['dailyCarbs','dailyCalories','dailySugars'].includes(goal.type)) {
       const fieldMap = { dailyCarbs: 'carbohydrates', dailyCalories: 'calories', dailySugars: 'sugars' };
+      const imageFieldMap = { dailyCarbs: 'carbohydrates_g', dailyCalories: 'calories_kcal', dailySugars: 'sugars_g' };
+      
       return days.map(day => {
-        const entries = data.food.filter(f => f.date === day).map(f => parseFloat(f[fieldMap[goal.type]]||0));
-        return { date: day.slice(5), value: entries.length ? entries.reduce((a,b)=>a+b,0) : 0 };
+        const foodTotal = data.food.filter(f => f.date === day).reduce((a,b) => a + (parseFloat(b[fieldMap[goal.type]]||0)), 0);
+        const imageTotal = data.imageHistory
+          .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
+          .reduce((total, entry) => total + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item[imageFieldMap[goal.type]] || 0), 0) || 0), 0);
+        return { date: day.slice(5), value: foodTotal + imageTotal };
       });
     }
     if (goal.type === 'weeklyExercise') {
@@ -216,12 +245,6 @@ const GoalsPage = ({ showCustomModal }) => {
   };
 
   // Small UI components
-  const ProgressCircle = ({ value, unit }) => (
-    <div className="w-20 h-20">
-      <CircularProgressbar value={Math.min(Math.max(value,0),100)} text={`${Math.round(value)}%`} styles={buildStyles({ textSize: '28px' })} />
-    </div>
-  );
-
   const TrendMini = ({ goal }) => {
     const dataTrend = buildTrendData(goal).map(d => ({ ...d, value: d.value || 0 }));
     return (

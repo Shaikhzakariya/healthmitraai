@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext'; // Assuming AppContext is in a contexts folder
-import { Loader2, Camera, Scale, Utensils, AlertCircle, Info } from 'lucide-react';
+import { Loader2, Camera, Utensils, AlertCircle, Info, ShieldCheck } from 'lucide-react';
 
 // Image Analysis Component: Allows users to upload a food image and get a nutritional analysis from the AI.
 const ImageAnalysis = ({ showCustomModal }) => {
@@ -17,7 +17,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
     const [error, setError] = useState(null);
     const [foodAmounts, setFoodAmounts] = useState({});
     const [instantNutrientMode, setInstantNutrientMode] = useState(false); // State for instant nutrient mode
-    const [goalUpdate, setGoalUpdate] = useState(false); // ✅ State for goal update checkbox
+    const [goalUpdate, setGoalUpdate] = useState(false); // State for goal update checkbox
 
     // State for the "typing effect" animation on the results.
     const [displayedOverallSummary, setDisplayedOverallSummary] = useState('');
@@ -150,8 +150,8 @@ const ImageAnalysis = ({ showCustomModal }) => {
         reader.readAsDataURL(selectedImage);
         reader.onloadend = async () => {
             const base64ImageData = reader.result.split(',')[1];
-            // ✅ UPDATED PROMPT: Asks for sugars in grams (g)
-            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items and other recognizable elements. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), estimated sugars (g), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate, with portion control", "Avoid or limit") and provide a specific recommendation (e.g., portion size, alternatives). Respond with a JSON object containing "foodItems" (array of objects), "otherItems" (array of strings), and an "overallSummaryForDiabetics" (string).`;
+            
+            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items and other recognizable elements. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), estimated sugars (g), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate, with portion control", "Avoid or limit") and provide a specific recommendation. Finally, determine if the food is "Diabetic Friendly" (respond with only "Yes" or "No"). Respond with a JSON object containing "foodItems" (array of objects), "otherItems" (array of strings), and an "overallSummaryForDiabetics" (string).`;
 
             const payload = {
                 contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: selectedImage.type, data: base64ImageData } }] }],
@@ -164,9 +164,10 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                 "foodItem": { "type": "STRING" }, 
                                 "indianName": { "type": "STRING" }, 
                                 "carbohydrates_g": { "type": "NUMBER" }, 
-                                "sugars_g": { "type": "NUMBER" }, // ✅ CHANGED: Expect a number for sugars
+                                "sugars_g": { "type": "NUMBER" },
                                 "calories_kcal": { "type": "NUMBER" }, 
                                 "diabeticSuitability": { "type": "STRING" }, 
+                                "diabeticFriendly": { "type": "STRING" },
                                 "recommendation": { "type": "STRING" } 
                             } } },
                             "otherItems": { "type": "ARRAY", "items": { "type": "STRING" } },
@@ -207,38 +208,18 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 setFoodAmounts(initialAmounts);
 
                 if (db && userId && isAuthenticated) {
-                    // Save to image analysis history first
                     const docRef = await addDoc(collection(db, `users/${userId}/imageAnalysisHistory`), {
                         timestamp: new Date().toISOString(),
                         title: finalResult.foodItems?.[0]?.foodItem || "Food Analysis",
+                        goal_selected: goalUpdate,
                         ...finalResult
                     });
                     setAnalysisDocId(docRef.id);
-
-                    // ✅ NEW/MOVED LOGIC: Update goals by creating a food entry if checkbox is ticked
-                    if (goalUpdate && finalResult.foodItems.length > 0) {
-                        const totalCalories = finalResult.foodItems.reduce((sum, item) => sum + (item.calories_kcal || 0), 0);
-                        const totalCarbs = finalResult.foodItems.reduce((sum, item) => sum + (item.carbohydrates_g || 0), 0);
-                        const totalSugars = finalResult.foodItems.reduce((sum, item) => sum + (item.sugars_g || 0), 0);
-                        
-                        const foodEntry = {
-                            name: finalResult.foodItems.map(f => f.foodItem).join(', ') || "Food from Image",
-                            date: new Date().toISOString().slice(0, 10), // YYYY-MM-DD format
-                            calories: totalCalories,
-                            carbohydrates: totalCarbs,
-                            sugars: totalSugars,
-                            source: 'image-analysis',
-                            createdAt: new Date().toISOString()
-                        };
-
-                        try {
-                            // Add a new document to the foodEntries collection, which GoalsPage reads from
-                            await addDoc(collection(db, `users/${userId}/foodEntries`), foodEntry);
-                            showCustomModal("Your goals have been updated with the analyzed food data!");
-                        } catch (err) {
-                            console.error("Error creating food entry for goal update:", err);
-                            showCustomModal(`Failed to update goals: ${err.message}`);
-                        }
+                    
+                    if (goalUpdate) {
+                        showCustomModal("Analysis saved! The nutritional data will be applied to your goals.");
+                    } else {
+                        showCustomModal("Analysis saved to your history.");
                     }
                 }
             } catch (err) {
@@ -294,7 +275,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                             </div>
                         </div>
 
-                        {/* ✅ Goal update checkbox (logic is now fixed) */}
+                        {/* Goal update checkbox */}
                         <div className="flex justify-center items-center gap-4 w-full max-w-md mt-2">
                             <input
                                 type="checkbox"
@@ -386,6 +367,27 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         {calculateNutrition(item.calories_kcal, foodAmounts[item.id])} kcal
                                                     </span>
                                                 </p>
+
+                                                {/* ✅ UPDATED: Diabetic Friendly field with dynamic explanation */}
+                                                <div className="pt-1">
+                                                    <p className="flex items-center gap-2">
+                                                        <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
+                                                        <span className="font-medium">Diabetic Friendly:</span>
+                                                        <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
+                                                            {item.diabeticFriendly || "N/A"}
+                                                        </span>
+                                                    </p>
+                                                    {item.diabeticFriendly?.toLowerCase() === 'yes' &&
+                                                        <p className="text-xs text-gray-500 ml-6 -mt-1 pt-1">
+                                                            ("Yes" means safe and suitable for people with diabetes.)
+                                                        </p>
+                                                    }
+                                                    {item.diabeticFriendly?.toLowerCase() === 'no' &&
+                                                        <p className="text-xs text-gray-500 ml-6 -mt-1 pt-1">
+                                                            ("No" means should be avoided or eaten carefully.)
+                                                        </p>
+                                                    }
+                                                </div>
 
                                                 {!instantNutrientMode && (
                                                     <>

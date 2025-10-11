@@ -11,6 +11,7 @@ import {
   Candy,
   Utensils,
   Info,
+  ShieldCheck,
   Lightbulb
 } from "lucide-react";
 import { format } from "date-fns";
@@ -82,6 +83,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
     caltotalCalories,
     caltotalCarbs,
     totalSugars,
+    diabeticfriendly,
     user_amountdata,
     numItems,
     barData,
@@ -95,6 +97,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       caltotalCalories: 0,
       caltotalCarbs: 0,
       totalSugars: 0,
+      diabeticfriendly: 0,
       user_amountdata: 0,
       numItems: 0,
       foodMap: {}, // for bar chart (calories per food)
@@ -111,6 +114,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         accumulator.caltotalCalories += item.calculated_calories || 0;
         accumulator.caltotalCarbs += item.calculated_carbs || 0;
         accumulator.totalSugars += item.sugars_g || 0;
+        accumulator.diabeticfriendly += item.diabeticFriendly || 0;
         accumulator.user_amountdata += item.user_amount || 0;
         accumulator.numItems += 1;
 
@@ -132,7 +136,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
     // Use calculated values if available, otherwise fall back to per-100g totals
     const finalCalories = accumulator.caltotalCalories > 0 ? accumulator.caltotalCalories : accumulator.totalCalories;
     const finalCarbs = accumulator.caltotalCarbs > 0 ? accumulator.caltotalCarbs : accumulator.totalCarbs;
-    const finalSugar = accumulator.totalSugars;
+    const finalSugar = accumulator.diabeticfriendly;
 
 
 
@@ -194,6 +198,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
   const getItemRecommendation = (item) => {
     const recs = [];
     const sugars = Number(item.sugars_g || 0);
+    const diabeticfriendly = Number(item.diabeticFriendly || 0);
     const itemCals = Number(item.calculated_calories || item.calories_kcal || 0);
     const carbs = Number(item.calculated_carbs || item.carbohydrates_g || 0);
 
@@ -363,7 +368,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         </div>
         {/* <-- New: Add bar + line charts here for carbs per food and trend --> */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
-                  <div>
+          <div>
             <h4 className="text-sm font-medium mb-2">Calories Trend (by day)</h4>
             <div style={{ width: "100%", height: 240 }}>
               {lineData && lineData.length > 0 ? (
@@ -487,6 +492,13 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                               <Candy className="w-4 h-4 text-pink-500" />
                               {item.sugars_g} sugar
                             </span>
+                             <span className="flex items-center gap-1">
+                                <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
+                                <span className="font-medium">Diabetic Friendly:</span>
+                                <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
+                                  {item.diabeticFriendly || "N/A"}
+                                </span>
+                            </span>
                             <span className="flex items-center gap-1">
                               <Info className="w-4 h-4 text-green-600" />
                               {item.calculated_carbs}g carbs
@@ -505,6 +517,13 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                             <span className="flex items-center gap-1">
                               <Candy className="w-4 h-4 text-pink-500" />
                               {item.sugars_g} sugar
+                            </span>
+                            <span className="flex items-center gap-1">
+                                <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
+                                <span className="font-medium">Diabetic Friendly:</span>
+                                <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
+                                  {item.diabeticFriendly || "N/A"}
+                                </span>
                             </span>
                             <span className="flex items-center gap-1">
                               <Info className="w-4 h-4 text-green-600" />
