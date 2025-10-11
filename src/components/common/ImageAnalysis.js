@@ -17,6 +17,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
     const [error, setError] = useState(null);
     const [foodAmounts, setFoodAmounts] = useState({});
     const [instantNutrientMode, setInstantNutrientMode] = useState(false); // State for instant nutrient mode
+    const [goalUpdate, setGoalUpdate] = useState(false); // ✅ State for goal update checkbox
 
     // State for the "typing effect" animation on the results.
     const [displayedOverallSummary, setDisplayedOverallSummary] = useState('');
@@ -102,9 +103,9 @@ const ImageAnalysis = ({ showCustomModal }) => {
         animate();
     }, [analysisResult, instantNutrientMode]);
 
-    // Debounced update to Firebase when foodAmounts change
+    // Debounced update to Firebase when foodAmounts change (for history only)
     useEffect(() => {
-        const timer = setTimeout(() => {
+        const timer = setTimeout(async () => {
             if (!db || !userId || !analysisDocId || !analysisResult || !analysisResult.foodItems) return;
 
             const updatedFoodItems = analysisResult.foodItems.map(item => ({
@@ -114,12 +115,21 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 calculated_calories: parseFloat(calculateNutrition(item.calories_kcal, foodAmounts[item.id] || 100))
             }));
 
-            setDoc(doc(db, `users/${userId}/imageAnalysisHistory/${analysisDocId}`), { foodItems: updatedFoodItems }, { merge: true })
-                .catch(err => console.error("Error updating document:", err));
-        }, 1000); // 1 second debounce
+            // Update image analysis history document with new user-specified amounts
+            try {
+                await setDoc(
+                    doc(db, `users/${userId}/imageAnalysisHistory/${analysisDocId}`),
+                    { foodItems: updatedFoodItems },
+                    { merge: true }
+                );
+            } catch (err) {
+                console.error("Error updating image analysis history:", err);
+            }
+        }, 1000); // Debounce for 1 second
 
         return () => clearTimeout(timer);
     }, [foodAmounts, db, userId, analysisDocId, analysisResult]);
+
 
     // Main function to call the Gemini API and analyze the image.
     const analyzeImage = async () => {
@@ -140,7 +150,8 @@ const ImageAnalysis = ({ showCustomModal }) => {
         reader.readAsDataURL(selectedImage);
         reader.onloadend = async () => {
             const base64ImageData = reader.result.split(',')[1];
-            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items and other recognizable elements. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), sugars in (High, Low, Medium) text, and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate, with portion control", "Avoid or limit") and provide a specific recommendation (e.g., portion size, alternatives). Respond with a JSON object containing "foodItems" (array of objects), "otherItems" (array of strings), and an "overallSummaryForDiabetics" (string).`;
+            // ✅ UPDATED PROMPT: Asks for sugars in grams (g)
+            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items and other recognizable elements. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), estimated sugars (g), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate, with portion control", "Avoid or limit") and provide a specific recommendation (e.g., portion size, alternatives). Respond with a JSON object containing "foodItems" (array of objects), "otherItems" (array of strings), and an "overallSummaryForDiabetics" (string).`;
 
             const payload = {
                 contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: selectedImage.type, data: base64ImageData } }] }],
@@ -149,7 +160,15 @@ const ImageAnalysis = ({ showCustomModal }) => {
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
-                            "foodItems": { "type": "ARRAY", "items": { "type": "OBJECT", "properties": { "foodItem": { "type": "STRING" }, "indianName": { "type": "STRING" }, "carbohydrates_g": { "type": "NUMBER" }, "sugars_g": { "type": "STRING" }, "calories_kcal": { "type": "NUMBER" }, "diabeticSuitability": { "type": "STRING" }, "recommendation": { "type": "STRING" } } } },
+                            "foodItems": { "type": "ARRAY", "items": { "type": "OBJECT", "properties": { 
+                                "foodItem": { "type": "STRING" }, 
+                                "indianName": { "type": "STRING" }, 
+                                "carbohydrates_g": { "type": "NUMBER" }, 
+                                "sugars_g": { "type": "NUMBER" }, // ✅ CHANGED: Expect a number for sugars
+                                "calories_kcal": { "type": "NUMBER" }, 
+                                "diabeticSuitability": { "type": "STRING" }, 
+                                "recommendation": { "type": "STRING" } 
+                            } } },
                             "otherItems": { "type": "ARRAY", "items": { "type": "STRING" } },
                             "overallSummaryForDiabetics": { "type": "STRING" }
                         }
@@ -157,14 +176,12 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 }
             };
 
-          
-
             try {
-               const response = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                const response = await fetch("/.netlify/functions/generateContent", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!response.ok) throw new Error(`API error: ${response.status} ${await response.text()}`);
 
                 const result = await response.json();
@@ -172,10 +189,10 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 if (!jsonString) throw new Error("Empty response from AI.");
 
                 const parsedJson = JSON.parse(jsonString);
-                const foodItemsWithIds = parsedJson.foodItems ? parsedJson.foodItems.map(item => ({ 
-                    ...item, 
+                const foodItemsWithIds = parsedJson.foodItems ? parsedJson.foodItems.map(item => ({
+                    ...item,
                     id: Math.random().toString(36).substr(2, 9),
-                    user_amount: 100,
+                    user_amount: 100, // Default amount
                     calculated_carbs: item.carbohydrates_g,
                     calculated_calories: item.calories_kcal
                 })) : [];
@@ -190,12 +207,39 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 setFoodAmounts(initialAmounts);
 
                 if (db && userId && isAuthenticated) {
+                    // Save to image analysis history first
                     const docRef = await addDoc(collection(db, `users/${userId}/imageAnalysisHistory`), {
                         timestamp: new Date().toISOString(),
                         title: finalResult.foodItems?.[0]?.foodItem || "Food Analysis",
                         ...finalResult
                     });
                     setAnalysisDocId(docRef.id);
+
+                    // ✅ NEW/MOVED LOGIC: Update goals by creating a food entry if checkbox is ticked
+                    if (goalUpdate && finalResult.foodItems.length > 0) {
+                        const totalCalories = finalResult.foodItems.reduce((sum, item) => sum + (item.calories_kcal || 0), 0);
+                        const totalCarbs = finalResult.foodItems.reduce((sum, item) => sum + (item.carbohydrates_g || 0), 0);
+                        const totalSugars = finalResult.foodItems.reduce((sum, item) => sum + (item.sugars_g || 0), 0);
+                        
+                        const foodEntry = {
+                            name: finalResult.foodItems.map(f => f.foodItem).join(', ') || "Food from Image",
+                            date: new Date().toISOString().slice(0, 10), // YYYY-MM-DD format
+                            calories: totalCalories,
+                            carbohydrates: totalCarbs,
+                            sugars: totalSugars,
+                            source: 'image-analysis',
+                            createdAt: new Date().toISOString()
+                        };
+
+                        try {
+                            // Add a new document to the foodEntries collection, which GoalsPage reads from
+                            await addDoc(collection(db, `users/${userId}/foodEntries`), foodEntry);
+                            showCustomModal("Your goals have been updated with the analyzed food data!");
+                        } catch (err) {
+                            console.error("Error creating food entry for goal update:", err);
+                            showCustomModal(`Failed to update goals: ${err.message}`);
+                        }
+                    }
                 }
             } catch (err) {
                 console.error("Error during image analysis:", err);
@@ -250,6 +294,20 @@ const ImageAnalysis = ({ showCustomModal }) => {
                             </div>
                         </div>
 
+                        {/* ✅ Goal update checkbox (logic is now fixed) */}
+                        <div className="flex justify-center items-center gap-4 w-full max-w-md mt-2">
+                            <input
+                                type="checkbox"
+                                id="goalUpdate"
+                                checked={goalUpdate}
+                                onChange={() => setGoalUpdate(prev => !prev)}
+                                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            />
+                            <label htmlFor="goalUpdate" className="text-gray-700 text-sm font-medium">
+                                Update Goals with this image
+                            </label>
+                        </div>
+
                         <button
                             onClick={analyzeImage}
                             disabled={!selectedImage || loadingAnalysis}
@@ -287,7 +345,6 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                             key={item.id}
                                             className="bg-white p-6 rounded-2xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300"
                                         >
-                                            {/* Food Title */}
                                             <h5 className="font-bold text-xl text-blue-800 mb-4 flex items-center gap-2">
                                                 🥗 {item.foodItem}{" "}
                                                 {item.indianName && (
@@ -295,7 +352,6 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                 )}
                                             </h5>
 
-                                            {/* Input Section */}
                                             <div className="relative w-28">
                                                 <input
                                                     type="number"
@@ -307,28 +363,21 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                     placeholder="100"
                                                 />
                                                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                                                    ✏️
+                                                    g
                                                 </span>
                                             </div>
-
-                                            {foodAmounts[item.id] === 0 && (
-                                                <p className="text-red-500 text-xs mb-3">
-                                                    ⚠️ Please enter a valid amount
-                                                </p>
-                                            )}
-
-                                            {/* Nutrition Info */}
-                                            <div className="space-y-2 text-sm text-gray-700">
+                                            
+                                            <div className="space-y-2 text-sm text-gray-700 mt-4">
                                                 <p className="flex items-center gap-2">
                                                     🍞 <span className="font-medium">Carbs:</span>
-                                                    <span className="text-gray-800">
+                                                    <span>
                                                         {calculateNutrition(item.carbohydrates_g, foodAmounts[item.id])} g
                                                     </span>
                                                 </p>
 
                                                 <p className="flex items-center gap-2">
                                                     🍬 <span className="font-medium">Sugars:</span>
-                                                    <span className="text-gray-800">{item.sugars_g}</span>
+                                                    <span>{calculateNutrition(item.sugars_g, foodAmounts[item.id])} g</span>
                                                 </p>
 
                                                 <p className="flex items-center gap-2">
@@ -336,20 +385,16 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                     <span className="px-2 py-1 bg-red-100 text-red-600 rounded-lg font-semibold">
                                                         {calculateNutrition(item.calories_kcal, foodAmounts[item.id])} kcal
                                                     </span>
-                                                    {foodAmounts[item.id] !== 100 &&
-                                                        `(for ${foodAmounts[item.id]}g)`}
                                                 </p>
 
                                                 {!instantNutrientMode && (
                                                     <>
-                                                        <p className="flex items-center gap-2">
+                                                        <p className="flex items-center gap-2 mt-3">
                                                             ✅ <span className="font-medium">Suitability:</span>
                                                             <span className="text-blue-700 font-semibold">
                                                                 {item.diabeticSuitability}
                                                             </span>
                                                         </p>
-
-                                                        {/* Recommendation block */}
                                                         <div className="mt-3">
                                                             <p className="flex items-center gap-2 font-medium">
                                                                 💡 Recommendation:
@@ -366,19 +411,18 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                 </ul>
                             </div>
                         )}
-
-                        {/* Other Items */}
+                        
                         {analysisResult.otherItems?.length > 0 && !instantNutrientMode && (
                             <p className="text-gray-700 mt-6">
                                 <strong>Other Items:</strong> {analysisResult.otherItems.join(", ")}
                             </p>
                         )}
-
-                        {/* Overall Summary */}
+                        
                         {displayedOverallSummary && !instantNutrientMode && (
-                            <p className="text-gray-700 bg-gray-50 p-4 rounded-lg mt-4">
-                                <strong>Overall Summary:</strong> {displayedOverallSummary}
-                            </p>
+                            <div className="mt-4 bg-gray-50 p-4 rounded-xl border">
+                                <h4 className="font-semibold text-gray-800 mb-2">Overall Summary for Diabetics</h4>
+                                <p className="text-gray-700">{displayedOverallSummary}</p>
+                            </div>
                         )}
                     </div>
                 )}
