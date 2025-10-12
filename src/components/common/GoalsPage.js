@@ -79,7 +79,6 @@ const GoalsPage = ({ showCustomModal }) => {
   // Utility helpers
   const todayISO = () => new Date().toISOString().slice(0, 10);
   
-  // ✅ FIXED: This function now correctly calculates totals without the 'e is not defined' error.
   const calculateCurrentValue = (goal) => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -260,10 +259,29 @@ const GoalsPage = ({ showCustomModal }) => {
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin w-8 h-8 text-blue-500" /></div>;
 
-  // Weekly overview aggregated data
+  // ✅ FIXED: Weekly overview data now reads from both foodEntries and imageAnalysisHistory
   const sevenDays = getSevenDayWindow();
-  const weeklyCalories = sevenDays.map(d=>({ date: d.slice(5), value: data.food.filter(f=>f.date===d).reduce((a,b)=>a+ (parseFloat(b.calories||0)),0) }));
-  const weeklyCarbs = sevenDays.map(d=>({ date: d.slice(5), value: data.food.filter(f=>f.date===d).reduce((a,b)=>a+ (parseFloat(b.carbohydrates||0)),0) }));
+  
+  const weeklyCalories = sevenDays.map(day => {
+    const foodTotal = data.food
+        .filter(f => f.date === day)
+        .reduce((sum, f) => sum + (parseFloat(f.calories) || 0), 0);
+    const imageTotal = data.imageHistory
+        .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
+        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calories_kcal || 0), 0) || 0), 0);
+    return { date: day.slice(5), value: foodTotal + imageTotal };
+  });
+
+  const weeklyCarbs = sevenDays.map(day => {
+    const foodTotal = data.food
+        .filter(f => f.date === day)
+        .reduce((sum, f) => sum + (parseFloat(f.carbohydrates) || 0), 0);
+    const imageTotal = data.imageHistory
+        .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
+        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.carbohydrates_g || 0), 0) || 0), 0);
+    return { date: day.slice(5), value: foodTotal + imageTotal };
+  });
+  
   const weeklyExercise = sevenDays.map(d=>({ date: d.slice(5), value: data.exercise.filter(e=>e.date===d).reduce((a,b)=>a+ (parseFloat(b.duration||0)),0) }));
   const glucoseTrend = sevenDays.map(d=>({ date: d.slice(5), value: (()=>{ const r=data.glucose.filter(g=>g.date===d).map(x=>parseFloat(x.value||0)); return r.length? Math.round(r.reduce((a,b)=>a+b,0)/r.length): null })() }));
 
