@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc } from 'firebase/firestore';
-import { Loader2, Plus, Edit, Trash2, X, Utensils, Zap, BarChart, BookText, Calendar, Clock, Flame, BrainCircuit, Pizza, Wheat, Drumstick } from 'lucide-react';
+import { Loader2, Candy, Plus, Edit, Trash2, X, Utensils, Zap, BarChart, BookText, Calendar, Clock, Flame, BrainCircuit, Pizza, Wheat, Drumstick } from 'lucide-react';
 import { ResponsiveContainer, BarChart as RechartsBarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 
 import AppContext from "../../contexts/AppContext";
@@ -172,7 +172,7 @@ const FoodTracker = ({ showCustomModal }) => {
         };
 
         try {
-            const response = await fetch("YOUR_GEMINI_API_ENDPOINT", { // Replace with your actual API endpoint
+            const response = await fetch("/.netlify/functions/generateContent", { // Replace with your actual API endpoint
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
             });
             if (!response.ok) throw new Error(`API error: ${response.status}`);
@@ -259,6 +259,7 @@ const FoodTracker = ({ showCustomModal }) => {
             acc.carbs += curr.carbohydrates || 0;
             acc.protein += curr.protein || 0;
             acc.fat += curr.fat || 0;
+            acc.sugars += curr.sugars || 0;
             return acc;
         }, { calories: 0, carbs: 0, protein: 0, fat: 0 });
         
@@ -266,6 +267,7 @@ const FoodTracker = ({ showCustomModal }) => {
             { name: 'Carbs', value: todayTotals.carbs },
             { name: 'Protein', value: todayTotals.protein },
             { name: 'Fat', value: todayTotals.fat },
+            { name: 'Sugar', value: todayTotals.sugars }
         ].filter(d => d.value > 0);
 
         const sevenDays = Array.from({ length: 7 }, (_, i) => {
@@ -404,6 +406,7 @@ const FoodTracker = ({ showCustomModal }) => {
                                         <div className="mt-4 space-y-2 text-sm border-t pt-3">
                                             <p className="flex justify-between items-center text-gray-700"><span><Flame className="inline w-4 h-4 mr-1 text-red-500"/>Calories</span> <span className="font-semibold">{entry.calories || 0} kcal</span></p>
                                             <p className="flex justify-between items-center text-gray-700"><span><Wheat className="inline w-4 h-4 mr-1 text-yellow-600"/>Carbs</span> <span className="font-semibold">{entry.carbohydrates} g</span></p>
+                                            <p className="flex justify-between items-center text-gray-700"><span><Candy className="inline w-4 h-4 mr-1 text-violet-500"/>Sugar</span> <span className="font-semibold">{entry.sugars || 0} g</span></p>
                                             <p className="flex justify-between items-center text-gray-700"><span><Drumstick className="inline w-4 h-4 mr-1 text-pink-500"/>Protein</span> <span className="font-semibold">{entry.protein || 0} g</span></p>
                                             <p className="flex justify-between items-center text-gray-700"><span><Pizza className="inline w-4 h-4 mr-1 text-green-500"/>Fat</span> <span className="font-semibold">{entry.fat || 0} g</span></p>
                                         </div>

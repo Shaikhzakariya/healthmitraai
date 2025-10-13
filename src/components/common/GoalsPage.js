@@ -98,7 +98,7 @@ const GoalsPage = ({ showCustomModal }) => {
         
         const imageCarbs = data.imageHistory
             .filter(entry => entry.goal_selected && entry.timestamp?.startsWith(today))
-            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.carbohydrates_g || 0), 0) || 0), 0);
+            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_carbs || 0), 0) || 0), 0);
         
         return foodCarbs + imageCarbs;
       }
@@ -109,7 +109,7 @@ const GoalsPage = ({ showCustomModal }) => {
 
         const imageCalories = data.imageHistory
             .filter(entry => entry.goal_selected && entry.timestamp?.startsWith(today))
-            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calories_kcal || 0), 0) || 0), 0);
+            .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_calories || 0), 0) || 0), 0);
         
         return foodCalories + imageCalories;
       }
@@ -152,7 +152,7 @@ const GoalsPage = ({ showCustomModal }) => {
     }
     if (['dailyCarbs','dailyCalories','dailySugars'].includes(goal.type)) {
       const fieldMap = { dailyCarbs: 'carbohydrates', dailyCalories: 'calories', dailySugars: 'sugars' };
-      const imageFieldMap = { dailyCarbs: 'carbohydrates_g', dailyCalories: 'calories_kcal', dailySugars: 'sugars_g' };
+      const imageFieldMap = { dailyCarbs: 'calculated_carbs', dailyCalories: 'calculated_calories', dailySugars: 'sugars_g' };
       
       return days.map(day => {
         const foodTotal = data.food.filter(f => f.date === day).reduce((a,b) => a + (parseFloat(b[fieldMap[goal.type]]||0)), 0);
@@ -259,7 +259,7 @@ const GoalsPage = ({ showCustomModal }) => {
 
   if (loading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin w-8 h-8 text-blue-500" /></div>;
 
-  // ✅ FIXED: Weekly overview data now reads from both foodEntries and imageAnalysisHistory
+  // Weekly overview aggregated data
   const sevenDays = getSevenDayWindow();
   
   const weeklyCalories = sevenDays.map(day => {
@@ -268,7 +268,7 @@ const GoalsPage = ({ showCustomModal }) => {
         .reduce((sum, f) => sum + (parseFloat(f.calories) || 0), 0);
     const imageTotal = data.imageHistory
         .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
-        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calories_kcal || 0), 0) || 0), 0);
+        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_calories || 0), 0) || 0), 0);
     return { date: day.slice(5), value: foodTotal + imageTotal };
   });
 
@@ -278,7 +278,17 @@ const GoalsPage = ({ showCustomModal }) => {
         .reduce((sum, f) => sum + (parseFloat(f.carbohydrates) || 0), 0);
     const imageTotal = data.imageHistory
         .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
-        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.carbohydrates_g || 0), 0) || 0), 0);
+        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_carbs || 0), 0) || 0), 0);
+    return { date: day.slice(5), value: foodTotal + imageTotal };
+  });
+
+  const weeklySugars = sevenDays.map(day => {
+    const foodTotal = data.food
+        .filter(f => f.date === day)
+        .reduce((sum, f) => sum + (parseFloat(f.sugars) || 0), 0);
+    const imageTotal = data.imageHistory
+        .filter(e => e.goal_selected && e.timestamp?.startsWith(day))
+        .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.sugars_g || 0), 0) || 0), 0);
     return { date: day.slice(5), value: foodTotal + imageTotal };
   });
   
@@ -286,7 +296,7 @@ const GoalsPage = ({ showCustomModal }) => {
   const glucoseTrend = sevenDays.map(d=>({ date: d.slice(5), value: (()=>{ const r=data.glucose.filter(g=>g.date===d).map(x=>parseFloat(x.value||0)); return r.length? Math.round(r.reduce((a,b)=>a+b,0)/r.length): null })() }));
 
   return (
-    <div className="space-y-6 px-4 py-6 max-w-5xl mx-auto">
+    <div className="space-y-6 px-4 py-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div>
@@ -449,9 +459,10 @@ const GoalsPage = ({ showCustomModal }) => {
       </div>
 
       {/* Weekly charts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <ChartCard title="Calories (7d)" data={weeklyCalories} dataKey="value" color="#8b44efff" />
         <ChartCard title="Carbs (7d)" data={weeklyCarbs} dataKey="value" color="#44efa8ff" />
+        <ChartCard title="Sugars (7d)" data={weeklySugars} dataKey="value" color="#f97316" />
         <ChartCard title="Exercise (7d)" data={weeklyExercise} dataKey="value" color="#ef44e1ff" />
       </div>
 

@@ -151,12 +151,14 @@ const ImageAnalysis = ({ showCustomModal }) => {
         reader.onloadend = async () => {
             const base64ImageData = reader.result.split(',')[1];
             
-            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items and other recognizable elements. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), estimated sugars (g), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate, with portion control", "Avoid or limit") and provide a specific recommendation. Finally, determine if the food is "Diabetic Friendly" (respond with only "Yes" or "No"). Respond with a JSON object containing "foodItems" (array of objects), "otherItems" (array of strings), and an "overallSummaryForDiabetics" (string).`;
+            // ✅ UPDATED PROMPT: Asks for "sugar_level" as a string, not sugars in grams.
+            const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), sugar level (High, Medium, or Low), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate") and provide a specific recommendation. Finally, determine if the food is "Diabetic Friendly" (respond with only "Yes" or "No"). Respond with a JSON object.`;
 
             const payload = {
                 contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: selectedImage.type, data: base64ImageData } }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
+                    // ✅ UPDATED SCHEMA: Changed sugars_g to sugar_level.
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
@@ -164,7 +166,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                 "foodItem": { "type": "STRING" }, 
                                 "indianName": { "type": "STRING" }, 
                                 "carbohydrates_g": { "type": "NUMBER" }, 
-                                "sugars_g": { "type": "NUMBER" },
+                                "sugar_level": { "type": "STRING" },
                                 "calories_kcal": { "type": "NUMBER" }, 
                                 "diabeticSuitability": { "type": "STRING" }, 
                                 "diabeticFriendly": { "type": "STRING" },
@@ -208,6 +210,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 setFoodAmounts(initialAmounts);
 
                 if (db && userId && isAuthenticated) {
+                    // The new "sugar_level" field is automatically included via the spread operator
                     const docRef = await addDoc(collection(db, `users/${userId}/imageAnalysisHistory`), {
                         timestamp: new Date().toISOString(),
                         title: finalResult.foodItems?.[0]?.foodItem || "Food Analysis",
@@ -231,6 +234,16 @@ const ImageAnalysis = ({ showCustomModal }) => {
             }
         };
     };
+    
+    // Helper to determine color based on sugar level
+    const getSugarColor = (level) => {
+        const sugarLevel = level?.toLowerCase();
+        if (sugarLevel === 'high') return 'text-red-600';
+        if (sugarLevel === 'medium') return 'text-yellow-600';
+        if (sugarLevel === 'low') return 'text-green-600';
+        return 'text-gray-700';
+    };
+
 
     return (
         <div className="min-h-screen bg-gradient-to-b from-blue-50 to-gray-100 flex flex-col items-center p-4 sm:p-8">
@@ -355,10 +368,13 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         {calculateNutrition(item.carbohydrates_g, foodAmounts[item.id])} g
                                                     </span>
                                                 </p>
-
+                                                
+                                                {/* ✅ UPDATED: Display sugar level with colors */}
                                                 <p className="flex items-center gap-2">
-                                                    🍬 <span className="font-medium">Sugars:</span>
-                                                    <span>{calculateNutrition(item.sugars_g, foodAmounts[item.id])} g</span>
+                                                    🍬 <span className="font-medium">Sugar Level:</span>
+                                                    <span className={`font-semibold ${getSugarColor(item.sugar_level)}`}>
+                                                        {item.sugar_level || "N/A"}
+                                                    </span>
                                                 </p>
 
                                                 <p className="flex items-center gap-2">
@@ -368,8 +384,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                     </span>
                                                 </p>
 
-                                                {/* ✅ UPDATED: Diabetic Friendly field with dynamic explanation */}
-                                                <div className="pt-1">
+                                                <div className="pt-2">
                                                     <p className="flex items-center gap-2">
                                                         <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
                                                         <span className="font-medium">Diabetic Friendly:</span>
@@ -378,13 +393,13 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         </span>
                                                     </p>
                                                     {item.diabeticFriendly?.toLowerCase() === 'yes' &&
-                                                        <p className="text-xs text-gray-500 ml-6 -mt-1 pt-1">
-                                                            ("Yes" means safe and suitable for people with diabetes.)
+                                                        <p className="text-xs text-gray-500 ml-6 -mt-1">
+                                                            ("Yes" means this food is generally suitable for a diabetic diet.)
                                                         </p>
                                                     }
                                                     {item.diabeticFriendly?.toLowerCase() === 'no' &&
-                                                        <p className="text-xs text-gray-500 ml-6 -mt-1 pt-1">
-                                                            ("No" means should be avoided or eaten carefully.)
+                                                        <p className="text-xs text-gray-500 ml-6 -mt-1">
+                                                            ("No" means this food should be eaten with caution as it may raise blood sugar.)
                                                         </p>
                                                     }
                                                 </div>

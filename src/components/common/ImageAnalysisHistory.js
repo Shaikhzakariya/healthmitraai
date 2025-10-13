@@ -12,9 +12,12 @@ import {
   Utensils,
   Info,
   ShieldCheck,
-  Lightbulb
+  Lightbulb,
+  Search,
+  Calendar,
+  Download
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, parseISO, startOfToday, endOfToday, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 
 // Recharts for visualizations
 import {
@@ -33,13 +36,16 @@ import {
   Legend
 } from "recharts";
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A28BFF"];
+const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A28BFF", "#FF6384", "#36A2EB", "#FFCE56"];
 
 const ImageAnalysisHistory = ({ showCustomModal }) => {
   const { db, userId, isAuthenticated } = useContext(AppContext);
   const [analysisHistory, setAnalysisHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedCard, setExpandedCard] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [dateFilter, setDateFilter] = useState("all"); // "all", "today", "week", "month"
+  const [exportFormat, setExportFormat] = useState("csv");
 
   useEffect(() => {
     if (!db || !userId || !isAuthenticated) {
@@ -76,46 +82,83 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
     return () => unsubscribe();
   }, [db, userId, isAuthenticated, showCustomModal]);
 
-  // preserved original aggregated values + added chart data / maps for visualizations
+  const filteredHistory = useMemo(() => {
+    let filtered = analysisHistory;
+
+    // Apply date filter
+    const now = new Date();
+    if (dateFilter === "today") {
+      const start = startOfToday();
+      const end = endOfToday();
+      filtered = filtered.filter(entry => new Date(entry.timestamp) >= start && new Date(entry.timestamp) <= end);
+    } else if (dateFilter === "week") {
+      const start = startOfWeek(now);
+      const end = endOfWeek(now);
+      filtered = filtered.filter(entry => new Date(entry.timestamp) >= start && new Date(entry.timestamp) <= end);
+    } else if (dateFilter === "month") {
+      const start = startOfMonth(now);
+      const end = endOfMonth(now);
+      filtered = filtered.filter(entry => new Date(entry.timestamp) >= start && new Date(entry.timestamp) <= end);
+    }
+
+    // Apply search
+    if (searchTerm) {
+      const lowerSearch = searchTerm.toLowerCase();
+      filtered = filtered.filter(entry =>
+        entry.title?.toLowerCase().includes(lowerSearch) ||
+        entry.foodItems?.some(item => item.foodItem?.toLowerCase().includes(lowerSearch)) ||
+        entry.overallSummaryForDiabetics?.toLowerCase().includes(lowerSearch)
+      );
+    }
+
+    return filtered;
+  }, [analysisHistory, dateFilter, searchTerm]);
+
   const {
     totalCalories,
     totalCarbs,
     caltotalCalories,
     caltotalCarbs,
-    totalSugars,
-    diabeticfriendly,
-    user_amountdata,
-    numItems,
+    overallSugarLevel,
     barData,
     lineData,
     barDatacarbs,
-    lineDatacarbs
+    lineDatacarbs,
+    pieDataSugar,
+    pieDataDiabetic,
+    totalItems,
+    averageCalories,
+    averageCarbs
   } = useMemo(() => {
     const accumulator = {
       totalCalories: 0,
       totalCarbs: 0,
       caltotalCalories: 0,
       caltotalCarbs: 0,
-      totalSugars: 0,
-      diabeticfriendly: 0,
-      user_amountdata: 0,
+      sugarLevels: [],
+      diabeticLevels: [],
       numItems: 0,
-      foodMap: {}, // for bar chart (calories per food)
-      dayMap: {}, // for line chart (calories per day)
-      foodMapcarbs: {}, // for bar chart (carbs per food)
-      dayMapcarbs: {} // for line chart (carbs per day)
+      foodMap: {},
+      dayMap: {},
+      foodMapcarbs: {},
+      dayMapcarbs: {}
     };
 
-    analysisHistory.forEach((entry) => {
-      // accumulate per-entry food items
+    filteredHistory.forEach((entry) => {
       entry.foodItems?.forEach((item) => {
         accumulator.totalCalories += item.calories_kcal || 0;
         accumulator.totalCarbs += item.carbohydrates_g || 0;
         accumulator.caltotalCalories += item.calculated_calories || 0;
         accumulator.caltotalCarbs += item.calculated_carbs || 0;
-        accumulator.totalSugars += item.sugars_g || 0;
-        accumulator.diabeticfriendly += item.diabeticFriendly || 0;
-        accumulator.user_amountdata += item.user_amount || 0;
+        if (item.sugar_level) {
+          accumulator.sugarLevels.push(item.sugar_level.toLowerCase());
+        }
+        if (item.diabeticFriendly) {
+          const df = item.diabeticFriendly.toLowerCase();
+          if (df === 'yes' || df === 'no') {
+            accumulator.diabeticLevels.push(df);
+          }
+        }
         accumulator.numItems += 1;
 
         const name = item.foodItem || "Unknown";
@@ -123,7 +166,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         accumulator.foodMapcarbs[name] = (accumulator.foodMapcarbs[name] || 0) + (item.calculated_carbs || 0);
       });
 
-      // accumulate per day for trend
       const dateKey = format(new Date(entry.timestamp), "yyyy-MM-dd");
       const entryCalories =
         (entry.foodItems?.reduce((s, f) => s + (f.calculated_calories || 0), 0)) || 0;
@@ -133,13 +175,42 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       accumulator.dayMapcarbs[dateKey] = (accumulator.dayMapcarbs[dateKey] || 0) + entryCarbs;
     });
 
-    // Use calculated values if available, otherwise fall back to per-100g totals
-    const finalCalories = accumulator.caltotalCalories > 0 ? accumulator.caltotalCalories : accumulator.totalCalories;
-    const finalCarbs = accumulator.caltotalCarbs > 0 ? accumulator.caltotalCarbs : accumulator.totalCarbs;
-    const finalSugar = accumulator.diabeticfriendly;
+    // Overall sugar level based on average
+    let determinedSugarLevel = "N/A";
+    if (accumulator.sugarLevels.length > 0) {
+      const levelToNumber = { low: 1, medium: 2, high: 3 };
+      const numericLevels = accumulator.sugarLevels.map(level => levelToNumber[level] || 0);
+      const sumOfLevels = numericLevels.reduce((sum, num) => sum + num, 0);
+      const averageLevel = sumOfLevels / numericLevels.length;
 
+      if (averageLevel > 2.5) {
+        determinedSugarLevel = "High";
+      } else if (averageLevel > 1.5) {
+        determinedSugarLevel = "Medium";
+      } else {
+        determinedSugarLevel = "Low";
+      }
+    }
 
+    // Pie data for sugar
+    const sugarCounts = accumulator.sugarLevels.reduce((acc, level) => {
+      acc[level] = (acc[level] || 0) + 1;
+      return acc;
+    }, {});
+    const pieDataSugar = Object.keys(sugarCounts).map(k => ({
+      name: k.charAt(0).toUpperCase() + k.slice(1),
+      value: sugarCounts[k]
+    }));
 
+    // Pie data for diabetic friendly
+    const diabeticCounts = accumulator.diabeticLevels.reduce((acc, level) => {
+      acc[level] = (acc[level] || 0) + 1;
+      return acc;
+    }, {});
+    const pieDataDiabetic = Object.keys(diabeticCounts).map(k => ({
+      name: k.charAt(0).toUpperCase() + k.slice(1),
+      value: diabeticCounts[k]
+    }));
 
     const barData = Object.keys(accumulator.foodMap).map((k) => ({
       name: k,
@@ -159,59 +230,62 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       .sort()
       .map((k) => ({ date: k, carbs: accumulator.dayMapcarbs[k] }));
 
+    const averageCalories = accumulator.numItems > 0 ? accumulator.caltotalCalories / accumulator.numItems : 0;
+    const averageCarbs = accumulator.numItems > 0 ? accumulator.caltotalCarbs / accumulator.numItems : 0;
+
     return {
       totalCalories: accumulator.totalCalories,
       totalCarbs: accumulator.totalCarbs,
       caltotalCalories: accumulator.caltotalCalories,
       caltotalCarbs: accumulator.caltotalCarbs,
-      totalSugars: accumulator.totalSugars,
-      user_amountdata: accumulator.user_amountdata,
-      numItems: accumulator.numItems,
+      overallSugarLevel: determinedSugarLevel,
       barData,
       lineData,
       barDatacarbs,
-      lineDatacarbs
+      lineDatacarbs,
+      pieDataSugar,
+      pieDataDiabetic,
+      totalItems: accumulator.numItems,
+      averageCalories: averageCalories.toFixed(2),
+      averageCarbs: averageCarbs.toFixed(2)
     };
-  }, [analysisHistory]);
+  }, [filteredHistory]);
 
-  const averageSugar = numItems > 0 ? totalSugars / numItems : 0;
-  const sugarLevel = averageSugar > 20 ? "High" : averageSugar > 10 ? "Medium" : "Low";
-
-  // AI / heuristic-based recommendations (overall)
   const overallRecommendation = useMemo(() => {
     if (caltotalCalories > 3000) {
-      return "⚠️ You've logged a very high calorie intake today. Consider lighter meals or a walk.";
+      return "⚠️ High calorie intake logged. Consider lighter meals or physical activity.";
     }
-    if (sugarLevel === "High") {
-      return "🍭 Sugar is high today — prefer fruits, plain yogurt or unsweetened options next.";
+    if (overallSugarLevel === "High") {
+      return "🍭 Sugar levels are high — opt for lower-sugar alternatives like fruits or unsweetened items.";
     }
     if (caltotalCarbs > 350) {
-      return "🥖 Carbs look high — balance with protein and fiber-rich vegetables.";
+      return "🥖 High carbs detected — balance with proteins and fiber-rich foods.";
     }
     if (caltotalCalories > 2200) {
-      return "🔎 Calories above typical maintenance — consider portion control for next meal.";
+      return "🔎 Calories above average — monitor portions.";
     }
-    return "✅ Your logged intake looks balanced. Keep variety and hydration in mind.";
-  }, [caltotalCalories, caltotalCarbs, totalSugars, sugarLevel]);
+    return "✅ Balanced intake. Maintain variety and stay hydrated.";
+  }, [caltotalCalories, caltotalCarbs, overallSugarLevel]);
 
-  // AI / heuristic-based per-item recommendation
   const getItemRecommendation = (item) => {
     const recs = [];
-    const sugars = Number(item.sugars_g || 0);
-    const diabeticfriendly = Number(item.diabeticFriendly || 0);
     const itemCals = Number(item.calculated_calories || item.calories_kcal || 0);
     const carbs = Number(item.calculated_carbs || item.carbohydrates_g || 0);
+    const df = item.diabeticFriendly?.toLowerCase();
 
-    if (sugars > 15) {
-      recs.push("High sugar — consider a smaller portion or swap for lower sugar alternative (berries, plain yogurt).");
+    if (item.sugar_level?.toLowerCase() === 'high') {
+      recs.push("High sugar — consider smaller portions or low-sugar swaps (e.g., berries).");
     }
     if (itemCals > 500) {
-      recs.push("High calorie — pair with salad/vegetables or reduce portion.");
+      recs.push("High calories — pair with veggies or reduce serving size.");
     }
     if (carbs > 50) {
-      recs.push("High carbs — add protein to improve balance (eggs, chicken, tofu).");
+      recs.push("High carbs — add protein for balance (e.g., eggs, tofu).");
     }
-    if (recs.length === 0) recs.push("Looks balanced for this portion.");
+    if (df === 'no') {
+      recs.push("Not diabetic-friendly — seek alternatives.");
+    }
+    if (recs.length === 0) recs.push("Balanced for this portion.");
     return recs.join(" ");
   };
 
@@ -229,6 +303,51 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
 
   const toggleCardExpansion = (id) => {
     setExpandedCard((prevId) => (prevId === id ? null : id));
+  };
+
+  const groupedHistory = useMemo(() => {
+    const groups = {};
+    filteredHistory.forEach(entry => {
+      const dateKey = format(new Date(entry.timestamp), "yyyy-MM-dd");
+      if (!groups[dateKey]) groups[dateKey] = { entries: [], dailyCalories: 0, dailyCarbs: 0 };
+      groups[dateKey].entries.push(entry);
+      const entryCalories = entry.foodItems?.reduce((s, f) => s + (f.calculated_calories || 0), 0) || 0;
+      const entryCarbs = entry.foodItems?.reduce((s, f) => s + (f.calculated_carbs || 0), 0) || 0;
+      groups[dateKey].dailyCalories += entryCalories;
+      groups[dateKey].dailyCarbs += entryCarbs;
+    });
+    return Object.keys(groups).sort((a, b) => b.localeCompare(a)).map(date => ({
+      date,
+      ...groups[date]
+    }));
+  }, [filteredHistory]);
+
+  const handleExport = () => {
+    if (exportFormat === "csv") {
+      const csvContent = [
+        ["Date", "Title", "Food Item", "Calculated Calories", "Calculated Carbs", "Sugar Level", "Diabetic Friendly"],
+        ...filteredHistory.flatMap(entry =>
+          entry.foodItems?.map(item => [
+            format(new Date(entry.timestamp), "PPP"),
+            entry.title || "Food Analysis",
+            item.foodItem,
+            item.calculated_calories,
+            item.calculated_carbs,
+            item.sugar_level,
+            item.diabeticFriendly
+          ]) || []
+        )
+      ].map(row => row.join(",")).join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "analysis_history.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    // Add JSON export if needed
   };
 
   if (!isAuthenticated) {
@@ -254,42 +373,76 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         🍽️ Your Food Analysis History
       </h2>
 
-      {/* --- Original: Nutrition Summary Dashboard For Your Amount (kept intact) --- */}
+      {/* Filters and Search */}
+      <div className="bg-white p-4 rounded-2xl shadow-lg mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="flex items-center gap-4 w-full md:w-auto">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by food or title..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 pr-4 py-2 border rounded-md w-full"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-gray-600" />
+            <select
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="p-2 border rounded-md"
+            >
+              <option value="all">All Time</option>
+              <option value="today">Today</option>
+              <option value="week">This Week</option>
+              <option value="month">This Month</option>
+            </select>
+          </div>
+        </div>
+        <button
+          onClick={handleExport}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+        >
+          <Download className="w-5 h-5" />
+          Export CSV
+        </button>
+      </div>
+
+      {/* Nutrition Summary Dashboard For 100g Reference */}
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
         <h3 className="text-2xl font-bold text-gray-800 mb-6">
           Summary (100g Reference)
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {/* Calories */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-orange-50 to-orange-100 shadow hover:shadow-md transition-all duration-300">
             <Flame className="w-8 h-8 text-orange-600 mb-2" />
             <p className="text-sm text-gray-600">Total Calories</p>
             <p className="text-2xl font-bold text-orange-800">{totalCalories} kcal</p>
           </div>
-
-          {/* Carbs */}
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-green-50 to-green-100 shadow hover:shadow-md transition-all duration-300">
             <Info className="w-8 h-8 text-green-600 mb-2" />
             <p className="text-sm text-gray-600">Total Carbs</p>
             <p className="text-2xl font-bold text-green-800">{totalCarbs} g</p>
           </div>
-
-          {/* Sugar */}
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-purple-50 to-purple-100 shadow hover:shadow-md transition-all duration-300">
             <Candy className="w-8 h-8 text-purple-600 mb-2" />
             <p className="text-sm text-gray-600">Overall Sugar Level</p>
-            <p className="text-2xl font-bold text-purple-800">{sugarLevel}</p>
+            <p className="text-2xl font-bold text-purple-800">{overallSugarLevel}</p>
+          </div>
+          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
+            <Utensils className="w-8 h-8 text-blue-600 mb-2" />
+            <p className="text-sm text-gray-600">Total Items</p>
+            <p className="text-2xl font-bold text-blue-800">{totalItems}</p>
           </div>
         </div>
       </div>
 
-
-      {/* --- Original: Nutrition Summary Dashboard (kept intact) --- */}
+      {/* Nutrition Summary Dashboard For Your Amount */}
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
         <h3 className="text-2xl font-bold text-gray-800 mb-4">Summary For Your Amount</h3>
 
-        {/* new AI overall recommendation shown in the same summary block */}
         <div className="mb-4">
           <p className="text-sm text-gray-600">Smart Recommendation</p>
           <div className="mt-2 p-3 bg-blue-50 rounded-lg flex items-center gap-3">
@@ -298,35 +451,88 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
           </div>
         </div>
 
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {/* Calories */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
             <Flame className="w-8 h-8 text-blue-600 mb-2" />
             <p className="text-sm text-gray-600">Total Calories</p>
             <p className="text-2xl font-bold text-blue-900">{caltotalCalories} kcal</p>
           </div>
-
-          {/* Carbs */}
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-cyan-50 to-cyan-100 shadow hover:shadow-md transition-all duration-300">
             <Info className="w-8 h-8 text-teal-600 mb-2" />
             <p className="text-sm text-gray-600">Total Carbs</p>
             <p className="text-2xl font-bold text-teal-900">{caltotalCarbs} g</p>
           </div>
-
-          {/* Sugar */}
           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-pink-50 to-pink-100 shadow hover:shadow-md transition-all duration-300">
             <Candy className="w-8 h-8 text-pink-600 mb-2" />
             <p className="text-sm text-gray-600">Overall Sugar Level</p>
-            <p className="text-2xl font-bold text-pink-900">{sugarLevel}</p>
+            <p className="text-2xl font-bold text-pink-900">{overallSugarLevel}</p>
+          </div>
+          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-green-50 to-green-100 shadow hover:shadow-md transition-all duration-300">
+            <Flame className="w-8 h-8 text-green-600 mb-2" />
+            <p className="text-sm text-gray-600">Avg Calories/Item</p>
+            <p className="text-2xl font-bold text-green-900">{averageCalories} kcal</p>
           </div>
         </div>
 
+        {/* Pie Charts for Distributions */}
+        <div className="mt-6 grid md:grid-cols-2 gap-6">
+          <div>
+            <h4 className="text-sm font-medium mb-2">Sugar Levels Distribution</h4>
+            <div style={{ width: "100%", height: 240 }}>
+              {pieDataSugar && pieDataSugar.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieDataSugar}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={80}
+                      label
+                    >
+                      {pieDataSugar.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <ReTooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-gray-500">No sugar level data available.</p>
+              )}
+            </div>
+          </div>
+          <div>
+            <h4 className="text-sm font-medium mb-2">Diabetic Friendly Distribution</h4>
+            <div style={{ width: "100%", height: 240 }}>
+              {pieDataDiabetic && pieDataDiabetic.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieDataDiabetic}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={80}
+                      label
+                    >
+                      {pieDataDiabetic.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <ReTooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-sm text-gray-500">No diabetic friendly data available.</p>
+              )}
+            </div>
+          </div>
+        </div>
 
-
-
-
-        {/* <-- New: Add bar + line charts here for calories per food and trend --> */}
+        {/* Charts */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
           <div>
             <h4 className="text-sm font-medium mb-2">Calories per Food Item</h4>
@@ -335,7 +541,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={barData} margin={{ top: 10, right: 10, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" hide />
+                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
                     <YAxis />
                     <ReTooltip />
                     <Bar dataKey="calories" fill={COLORS[1]} />
@@ -346,7 +552,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
               )}
             </div>
           </div>
-
           <div>
             <h4 className="text-sm font-medium mb-2">Carbs per Food Item</h4>
             <div style={{ width: "100%", height: 240 }}>
@@ -354,7 +559,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={barDatacarbs} margin={{ top: 10, right: 10, left: -10, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" hide />
+                    <XAxis dataKey="name" angle={-45} textAnchor="end" height={60} />
                     <YAxis />
                     <ReTooltip />
                     <Bar dataKey="carbs" fill={COLORS[3]} />
@@ -366,7 +571,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
             </div>
           </div>
         </div>
-        {/* <-- New: Add bar + line charts here for carbs per food and trend --> */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
           <div>
             <h4 className="text-sm font-medium mb-2">Calories Trend (by day)</h4>
@@ -375,7 +579,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={lineData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), "MM/dd")} />
+                    <XAxis dataKey="date" tickFormatter={(d) => format(parseISO(d), "MM/dd")} />
                     <YAxis />
                     <ReTooltip />
                     <Legend />
@@ -387,8 +591,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
               )}
             </div>
           </div>
-
-
           <div>
             <h4 className="text-sm font-medium mb-2">Carbs Trend (by day)</h4>
             <div style={{ width: "100%", height: 240 }}>
@@ -396,11 +598,11 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={lineDatacarbs} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" tickFormatter={(d) => format(new Date(d), "MM/dd")} />
+                    <XAxis dataKey="date" tickFormatter={(d) => format(parseISO(d), "MM/dd")} />
                     <YAxis />
                     <ReTooltip />
                     <Legend />
-                    <Line type="monotone" dataKey="carbs" stroke={COLORS[7]} strokeWidth={2} />
+                    <Line type="monotone" dataKey="carbs" stroke={COLORS[3]} strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
@@ -409,152 +611,161 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
             </div>
           </div>
         </div>
-
-        {/* Add chart components here if integrating libraries like Recharts */}
       </div>
 
-      {analysisHistory.length === 0 ? (
+      {groupedHistory.length === 0 ? (
         <div className="text-center py-10 bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl shadow-lg border">
           <Camera className="w-16 h-16 mx-auto text-gray-400 mb-4" />
           <p className="text-lg font-medium text-gray-600">No analyses yet</p>
           <p className="text-sm text-gray-500 mt-1">Start with "Analyze Food" tab</p>
         </div>
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
-          {analysisHistory.map((entry) => (
-            <div
-              key={entry.id}
-              className="relative bg-gradient-to-br from-blue-50 to-white shadow-md hover:shadow-xl transition-all p-6 rounded-2xl border border-gray-200"
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="text-xl font-bold text-blue-900 flex items-center gap-2">
-                    <Utensils className="w-5 h-5 text-blue-600" />
-                    {entry.title || "Food Analysis"}
-                  </h3>
-                  <div className="flex items-center text-sm text-gray-500 mt-1">
-                    <Clock className="w-4 h-4 mr-1" />
-                    {format(new Date(entry.timestamp), "PPp")}
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleDelete(entry.id)}
-                  className="p-2 text-red-500 hover:bg-red-100 rounded-full"
-                  title="Delete"
-                  aria-label="Delete analysis"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
+        groupedHistory.map(group => (
+          <div key={group.date} className="space-y-4">
+            <div className="bg-gray-100 p-4 rounded-xl shadow">
+              <h3 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                <Calendar className="w-6 h-6 text-blue-600" />
+                {format(parseISO(group.date), "PPP")}
+              </h3>
+              <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
+                <p className="flex items-center gap-1">
+                  <Flame className="w-4 h-4 text-orange-600" />
+                  Daily Calories: <span className="font-bold">{group.dailyCalories} kcal</span>
+                </p>
+                <p className="flex items-center gap-1">
+                  <Info className="w-4 h-4 text-green-600" />
+                  Daily Carbs: <span className="font-bold">{group.dailyCarbs} g</span>
+                </p>
               </div>
-
-              <p className="mt-4 text-gray-700 italic border-l-4 border-blue-200 pl-3">
-                "{entry.overallSummaryForDiabetics || "No summary available."}"
-              </p>
-
-              <button
-                onClick={() => toggleCardExpansion(entry.id)}
-                className="mt-5 w-full flex justify-between items-center py-2 px-3 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-all"
-                aria-expanded={expandedCard === entry.id}
-                aria-controls={`details-${entry.id}`}
-              >
-                <span>{expandedCard === entry.id ? "Hide Details" : "Show Details"}</span>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform ${expandedCard === entry.id ? "rotate-180" : ""
-                    }`}
-                />
-              </button>
-
-              {expandedCard === entry.id && (
-                <div id={`details-${entry.id}`} className="mt-4 space-y-4 animate-fade-in">
-                  {Array.isArray(entry.foodItems) &&
-                    entry.foodItems.map((item, index) => (
-                      <div
-                        key={index}
-                        className="bg-white border border-gray-100 shadow-sm p-4 rounded-xl"
-                      >
-                        {/* Food Item Header */}
-                        <p className="font-semibold text-gray-800 flex items-center gap-2 mb-3">
-                          <Utensils className="w-4 h-4 text-blue-500" />
-                          {item.foodItem}
-                        </p>
-
-                        {/* For Your Amount Section */}
-                        <div className="mb-3">
-                          <p className="text-sm font-medium text-gray-700 mb-1">
-                            For Your Amount: <span className="text-blue-700">{item.user_amount}g</span>
-                          </p>
-                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 text-sm text-gray-600">
-                            <span className="flex items-center gap-1">
-                              <Flame className="w-4 h-4 text-orange-500" />
-                              {item.calculated_calories} kcal
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Candy className="w-4 h-4 text-pink-500" />
-                              {item.sugars_g} sugar
-                            </span>
-                             <span className="flex items-center gap-1">
-                                <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
-                                <span className="font-medium">Diabetic Friendly:</span>
-                                <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
-                                  {item.diabeticFriendly || "N/A"}
-                                </span>
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Info className="w-4 h-4 text-green-600" />
-                              {item.calculated_carbs}g carbs
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* For 100 grams Section */}
-                        <div>
-                          <p className="text-sm font-medium text-gray-700 mb-1">For 100 grams</p>
-                          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 text-sm text-gray-600">
-                            <span className="flex items-center gap-1">
-                              <Flame className="w-4 h-4 text-orange-500" />
-                              {item.calories_kcal} kcal
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Candy className="w-4 h-4 text-pink-500" />
-                              {item.sugars_g} sugar
-                            </span>
-                            <span className="flex items-center gap-1">
-                                <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
-                                <span className="font-medium">Diabetic Friendly:</span>
-                                <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
-                                  {item.diabeticFriendly || "N/A"}
-                                </span>
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Info className="w-4 h-4 text-green-600" />
-                              {item.carbohydrates_g}g carbs
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Recommendation */}
-                        {item.recommendation && (
-                          <p className="text-xs text-blue-700 italic mt-3">
-                            💡 {item.recommendation}
-                          </p>
-                        )}
-
-                        {/* <-- New: AI per-item recommendation (non-destructive, additional) --> */}
-                        <p className="text-xs text-gray-600 mt-2">
-                          <strong>AI suggestion:</strong> {getItemRecommendation(item)}
-                        </p>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2">
+              {group.entries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="relative bg-gradient-to-br from-blue-50 to-white shadow-md hover:shadow-xl transition-all p-6 rounded-2xl border border-gray-200"
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-xl font-bold text-blue-900 flex items-center gap-2">
+                        <Utensils className="w-5 h-5 text-blue-600" />
+                        {entry.title || "Food Analysis"}
+                      </h3>
+                      <div className="flex items-center text-sm text-gray-500 mt-1">
+                        <Clock className="w-4 h-4 mr-1" />
+                        {format(new Date(entry.timestamp), "PPp")}
                       </div>
-                    ))}
-                  {Array.isArray(entry.otherItems) && entry.otherItems.length > 0 && (
-                    <p className="text-sm text-gray-700">
-                      <strong>Also seen:</strong> {entry.otherItems.join(", ")}
-                    </p>
+                    </div>
+                    <button
+                      onClick={() => handleDelete(entry.id)}
+                      className="p-2 text-red-500 hover:bg-red-100 rounded-full"
+                      title="Delete"
+                      aria-label="Delete analysis"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <p className="mt-4 text-gray-700 italic border-l-4 border-blue-200 pl-3">
+                    "{entry.overallSummaryForDiabetics || "No summary available."}"
+                  </p>
+
+                  <button
+                    onClick={() => toggleCardExpansion(entry.id)}
+                    className="mt-5 w-full flex justify-between items-center py-2 px-3 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-all"
+                    aria-expanded={expandedCard === entry.id}
+                    aria-controls={`details-${entry.id}`}
+                  >
+                    <span>{expandedCard === entry.id ? "Hide Details" : "Show Details"}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${expandedCard === entry.id ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {expandedCard === entry.id && (
+                    <div id={`details-${entry.id}`} className="mt-4 space-y-4 animate-fade-in">
+                      {Array.isArray(entry.foodItems) &&
+                        entry.foodItems.map((item, index) => (
+                          <div
+                            key={index}
+                            className="bg-white border border-gray-100 shadow-sm p-4 rounded-xl"
+                          >
+                            <p className="font-semibold text-gray-800 flex items-center gap-2 mb-3">
+                              <Utensils className="w-4 h-4 text-blue-500" />
+                              {item.foodItem}
+                            </p>
+
+                            <div className="mb-3">
+                              <p className="text-sm font-medium text-gray-700 mb-1">
+                                For Your Amount: <span className="text-blue-700">{item.user_amount}g</span>
+                              </p>
+                              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 text-sm text-gray-600">
+                                <span className="flex items-center gap-1">
+                                  <Flame className="w-4 h-4 text-orange-500" />
+                                  {item.calculated_calories} kcal
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Candy className="w-4 h-4 text-pink-500" />
+                                  {item.sugar_level} sugar
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
+                                  <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
+                                    {item.diabeticFriendly || "N/A"}
+                                  </span>
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Info className="w-4 h-4 text-green-600" />
+                                  {item.calculated_carbs}g carbs
+                                </span>
+                              </div>
+                            </div>
+
+                            <div>
+                              <p className="text-sm font-medium text-gray-700 mb-1">For 100 grams</p>
+                              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 text-sm text-gray-600">
+                                <span className="flex items-center gap-1">
+                                  <Flame className="w-4 h-4 text-orange-500" />
+                                  {item.calories_kcal} kcal
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Candy className="w-4 h-4 text-pink-500" />
+                                  {item.sugar_level} sugar
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
+                                  <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
+                                    {item.diabeticFriendly || "N/A"}
+                                  </span>
+                                </span>
+                                <span className="flex items-center gap-1">
+                                  <Info className="w-4 h-4 text-green-600" />
+                                  {item.carbohydrates_g}g carbs
+                                </span>
+                              </div>
+                            </div>
+
+                            {item.recommendation && (
+                              <p className="text-xs text-blue-700 italic mt-3">
+                                💡 {item.recommendation}
+                              </p>
+                            )}
+                            <p className="text-xs text-gray-600 mt-2">
+                              <strong>AI suggestion:</strong> {getItemRecommendation(item)}
+                            </p>
+                          </div>
+                        ))}
+                      {Array.isArray(entry.otherItems) && entry.otherItems.length > 0 && (
+                        <p className="text-sm text-gray-700">
+                          <strong>Also seen:</strong> {entry.otherItems.join(", ")}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))
       )}
     </div>
   );
