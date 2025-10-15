@@ -451,33 +451,34 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
-            <Flame className="w-8 h-8 text-blue-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Calories</p>
-            <p className="text-2xl font-bold text-blue-900">{caltotalCalories} kcal</p>
+       <div className="grid grid-cols-2 gap-4 sm:gap-6">
+          <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all">
+            <Flame className="w-7 h-7 text-blue-600 mb-2" />
+            <p className="text-xs sm:text-sm text-gray-600 text-center">Total Calories</p>
+            <p className="text-xl sm:text-2xl font-bold text-blue-900">{caltotalCalories} kcal</p>
           </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-cyan-50 to-cyan-100 shadow hover:shadow-md transition-all duration-300">
-            <Info className="w-8 h-8 text-teal-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Carbs</p>
-            <p className="text-2xl font-bold text-teal-900">{caltotalCarbs} g</p>
+          <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-cyan-50 to-cyan-100 shadow hover:shadow-md transition-all">
+            <Info className="w-7 h-7 text-teal-600 mb-2" />
+            <p className="text-xs sm:text-sm text-gray-600 text-center">Total Carbs</p>
+            <p className="text-xl sm:text-2xl font-bold text-teal-900">{caltotalCarbs} g</p>
           </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-pink-50 to-pink-100 shadow hover:shadow-md transition-all duration-300">
-            <Candy className="w-8 h-8 text-pink-600 mb-2" />
-            <p className="text-sm text-gray-600">Overall Sugar Level</p>
-            <p className="text-2xl font-bold text-pink-900">{overallSugarLevel}</p>
+          <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-pink-50 to-pink-100 shadow hover:shadow-md transition-all">
+            <Candy className="w-7 h-7 text-pink-600 mb-2" />
+            <p className="text-xs sm:text-sm text-gray-600 text-center">Overall Sugar</p>
+            <p className="text-xl sm:text-2xl font-bold text-pink-900">{overallSugarLevel}</p>
           </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-green-50 to-green-100 shadow hover:shadow-md transition-all duration-300">
-            <Flame className="w-8 h-8 text-green-600 mb-2" />
-            <p className="text-sm text-gray-600">Avg Calories/Item</p>
-            <p className="text-2xl font-bold text-green-900">{averageCalories} kcal</p>
+          <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-green-50 to-green-100 shadow hover:shadow-md transition-all">
+            <Flame className="w-7 h-7 text-green-600 mb-2" />
+            <p className="text-xs sm:text-sm text-gray-600 text-center">Avg Cals/Item</p>
+            <p className="text-xl sm:text-2xl font-bold text-green-900">{averageCalories} kcal</p>
           </div>
-           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
-            <Utensils className="w-8 h-8 text-blue-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Items</p>
-            <p className="text-2xl font-bold text-blue-800">{totalItems}</p>
+          <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-indigo-50 to-indigo-100 shadow hover:shadow-md transition-all">
+            <Utensils className="w-7 h-7 text-indigo-600 mb-2" />
+            <p className="text-xs sm:text-sm text-gray-600 text-center">Total Items</p>
+            <p className="text-xl sm:text-2xl font-bold text-indigo-800">{totalItems}</p>
           </div>
         </div>
+
 
         {/* Pie Charts for Distributions */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
