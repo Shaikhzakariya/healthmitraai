@@ -128,6 +128,8 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
                                 {renderBotMessage(result)}
                             </div>
                         </div>
+                    </div>
+                )}
                         <div className="mt-4 flex justify-center">
                             <button
                                 onClick={() => { setResult(null); setSymptom(''); }}
@@ -136,8 +138,6 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
                                 Check another symptom
                             </button>
                         </div>
-                    </div>
-                )}
             </div>
         </div>
     );

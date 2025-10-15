@@ -245,7 +245,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       lineDatacarbs,
       pieDataSugar,
       pieDataDiabetic,
-      totalItems: accumulator.numItems,
+      totalItems: filteredHistory.length,
       averageCalories: averageCalories.toFixed(2),
       averageCarbs: averageCarbs.toFixed(2)
     };
@@ -409,7 +409,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         </button>
       </div>
 
-      {/* Nutrition Summary Dashboard For 100g Reference */}
+      {/* Nutrition Summary Dashboard For 100g Reference 
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
         <h3 className="text-2xl font-bold text-gray-800 mb-6">
           Summary (100g Reference)
@@ -437,7 +437,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
             <p className="text-2xl font-bold text-blue-800">{totalItems}</p>
           </div>
         </div>
-      </div>
+      </div>*/}
 
       {/* Nutrition Summary Dashboard For Your Amount */}
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
@@ -471,6 +471,11 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
             <Flame className="w-8 h-8 text-green-600 mb-2" />
             <p className="text-sm text-gray-600">Avg Calories/Item</p>
             <p className="text-2xl font-bold text-green-900">{averageCalories} kcal</p>
+          </div>
+           <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
+            <Utensils className="w-8 h-8 text-blue-600 mb-2" />
+            <p className="text-sm text-gray-600">Total Items</p>
+            <p className="text-2xl font-bold text-blue-800">{totalItems}</p>
           </div>
         </div>
 
