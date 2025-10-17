@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { doc, setDoc, getDoc, collection, onSnapshot, addDoc, serverTimestamp, query, orderBy, updateDoc, deleteDoc, where, getDocs } from 'firebase/firestore';
-import { 
-    Calendar, Utensils, Activity, Droplet, History, Home, Loader2, PlusCircle, Trash2, Edit, 
+import {
+    Calendar, Utensils, Activity, Droplet, History, Home, Loader2, PlusCircle, Trash2, Edit,
+    BarChart2, Pill, BrainCircuit,
     Camera, Target, Bot, UserPlus, LogIn, LogOut, Flame, Candy, Menu, X
 } from 'lucide-react';
 
@@ -26,6 +27,10 @@ import ImageAnalysis from './components/common/ImageAnalysis';
 import ImageAnalysisHistory from './components/common/ImageAnalysisHistory';
 import GoalsPage from './components/common/GoalsPage';
 import NutriBotApp from './components/chat/NutriBotApp';
+import ReportsPage from './components/pages/ReportsPage';
+import MedicationTracker from './components/pages/MedicationTracker/MedicationTracker';
+import MealPlannerPage from './components/pages/MealPlannerPage';
+import AI_Coach from './components/pages/AI_CoachPage';
 
 const App = () => {
     const [userId, setUserId] = useState(null);
@@ -38,7 +43,7 @@ const App = () => {
     const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
     // Initialize Firebase and handle authentication
-    useEffect(() => {        
+    useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             if (user) {
                 setIsAuthenticated(true);
@@ -70,10 +75,10 @@ const App = () => {
     const handleLogin = async (email, password) => {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         if (!userCredential.user.emailVerified) {
-             throw { code: 'auth/email-not-verified', message: 'Email not verified.' };
+            throw { code: 'auth/email-not-verified', message: 'Email not verified.' };
         }
     };
-    
+
     const handleResendVerification = async (email) => {
         // This is a simplified implementation. A real app might need a more secure way.
         alert("A new verification email has been sent to your address.");
@@ -112,13 +117,17 @@ const App = () => {
             }
             return <LoginPage onNavigate={setCurrentPage} onLogin={handleLogin} onGoogleLogin={handleGoogleLogin} onResendVerification={handleResendVerification} />;
         }
-        
+
         switch (currentPage) {
             case 'dashboard': return <Dashboard />;
             case 'glucose': return <GlucoseTracker showCustomModal={showCustomModal} />;
             case 'food': return <FoodTracker showCustomModal={showCustomModal} />;
             case 'exercise': return <ExerciseTracker showCustomModal={showCustomModal} />;
             case 'history': return <HistoryPage showCustomModal={showCustomModal} />;
+            case 'reportspage': return <ReportsPage showCustomModal={showCustomModal} />;
+            case 'medicationtracker': return <MedicationTracker showCustomModal={showCustomModal} />;
+            case 'mealplannerpage': return <MealPlannerPage showCustomModal={showCustomModal} />;
+            case 'Ai_Coach': return <AI_Coach showCustomModal={showCustomModal} />;
             case 'imageAnalysis': return <ImageAnalysis showCustomModal={showCustomModal} />;
             case 'imageAnalysisHistory': return <ImageAnalysisHistory showCustomModal={showCustomModal} />;
             case 'goals': return <GoalsPage showCustomModal={showCustomModal} />;
@@ -126,7 +135,7 @@ const App = () => {
             default: return <Dashboard />;
         }
     };
-    
+
     // Navigation items definition
     const navLinks = [
         { page: 'dashboard', label: 'Dashboard', icon: <Home className="w-5 h-5" /> },
@@ -136,6 +145,10 @@ const App = () => {
         { page: 'goals', label: 'Goals', icon: <Target className="w-5 h-5" /> },
         { page: 'imageAnalysis', label: 'Analyze Food', icon: <Camera className="w-5 h-5" /> },
         { page: 'history', label: 'History', icon: <History className="w-5 h-5" /> },
+        { page: 'reportspage', label: 'Reports', icon: <BarChart2 className="w-5 h-5" /> },
+        { page: 'medicationtracker', label: 'Meds', icon: <Pill className="w-5 h-5" /> },
+        { page: 'mealplannerpage', label: 'Meal Plan', icon: <Utensils className="w-5 h-5" /> },
+        { page: 'Ai_Coach', label: 'AI Coach', icon: <BrainCircuit className="w-5 h-5" /> },
         { page: 'imageAnalysisHistory', label: 'Image Analyzed Dashboard', icon: <Camera className="w-5 h-5" /> },
         { page: 'chatbot', label: 'AI Assistant', icon: <Bot className="w-5 h-5" /> }
     ];
@@ -159,14 +172,20 @@ const App = () => {
 
                 {/* Side Drawer Menu */}
                 <div className={`fixed inset-0 z-50 flex transition-transform duration-300 ease-in-out ${isDrawerOpen ? 'translate-x-0' : '-translate-x-full'}`} aria-hidden={!isDrawerOpen}>
+                    {/* The main sidebar container */}
                     <aside className="relative w-72 max-w-[80vw] bg-white shadow-xl flex flex-col">
+
+                        {/* Header: This part remains fixed at the top and will NOT scroll. */}
                         <div className="flex items-center justify-between p-4 border-b">
                             <h2 className="text-2xl font-bold text-blue-700">Menu</h2>
                             <button onClick={() => setIsDrawerOpen(false)} className="p-2 rounded-full hover:bg-gray-100" aria-label="Close menu">
                                 <X className="w-6 h-6 text-gray-600" />
                             </button>
                         </div>
-                        <nav className="flex-grow p-4 space-y-2">
+
+                        {/* Navigation Links: This is the section that will now scroll if needed. */}
+                        {/* CHANGE: Added `overflow-y-auto` to allow vertical scrolling. */}
+                        <nav className="flex-grow p-4 space-y-2 overflow-y-auto">
                             {(isAuthenticated ? navLinks : authLinks).map(link => (
                                 <button
                                     key={link.page}
@@ -182,8 +201,11 @@ const App = () => {
                             ))}
                         </nav>
                     </aside>
-                    <div className="flex-grow bg-black bg-opacity-0" onClick={() => setIsDrawerOpen(false)} />
+
+                    {/* Backdrop: This closes the drawer when clicked. */}
+                    <div className="flex-grow bg-black bg-opacity-50" onClick={() => setIsDrawerOpen(false)} />
                 </div>
+
 
                 <header className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-4 shadow-lg sticky top-0 z-40">
                     <div className="container mx-auto flex justify-between items-center">
