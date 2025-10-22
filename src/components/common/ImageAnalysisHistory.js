@@ -15,7 +15,8 @@ import {
   Lightbulb,
   Search,
   Calendar,
-  Download
+  Download,
+  CheckCircle2 // Added icon for goal status
 } from "lucide-react";
 import { format, parseISO, startOfToday, endOfToday, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 
@@ -409,36 +410,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         </button>
       </div>
 
-      {/* Nutrition Summary Dashboard For 100g Reference 
-      <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
-        <h3 className="text-2xl font-bold text-gray-800 mb-6">
-          Summary (100g Reference)
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-orange-50 to-orange-100 shadow hover:shadow-md transition-all duration-300">
-            <Flame className="w-8 h-8 text-orange-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Calories</p>
-            <p className="text-2xl font-bold text-orange-800">{totalCalories} kcal</p>
-          </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-green-50 to-green-100 shadow hover:shadow-md transition-all duration-300">
-            <Info className="w-8 h-8 text-green-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Carbs</p>
-            <p className="text-2xl font-bold text-green-800">{totalCarbs} g</p>
-          </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-purple-50 to-purple-100 shadow hover:shadow-md transition-all duration-300">
-            <Candy className="w-8 h-8 text-purple-600 mb-2" />
-            <p className="text-sm text-gray-600">Overall Sugar Level</p>
-            <p className="text-2xl font-bold text-purple-800">{overallSugarLevel}</p>
-          </div>
-          <div className="flex flex-col items-center justify-center p-6 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all duration-300">
-            <Utensils className="w-8 h-8 text-blue-600 mb-2" />
-            <p className="text-sm text-gray-600">Total Items</p>
-            <p className="text-2xl font-bold text-blue-800">{totalItems}</p>
-          </div>
-        </div>
-      </div>*/}
-
       {/* Nutrition Summary Dashboard For Your Amount */}
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
         <h3 className="text-2xl font-bold text-gray-800 mb-4">Summary For Your Amount</h3>
@@ -660,6 +631,14 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                         <Clock className="w-4 h-4 mr-1" />
                         {format(new Date(entry.timestamp), "PPp")}
                       </div>
+                      {/* === MODIFICATION START === */}
+                      {entry.goal_selected && (
+                        <div className="flex items-center text-xs font-medium text-green-800 bg-green-100 px-2 py-1 rounded-full mt-2 w-fit">
+                          <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                          <span>Applied to Goals</span>
+                        </div>
+                      )}
+                      {/* === MODIFICATION END === */}
                     </div>
                     <button
                       onClick={() => handleDelete(entry.id)}

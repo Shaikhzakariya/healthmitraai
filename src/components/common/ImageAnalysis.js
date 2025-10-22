@@ -150,7 +150,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
         reader.readAsDataURL(selectedImage);
         reader.onloadend = async () => {
             const base64ImageData = reader.result.split(',')[1];
-            
+
             // ✅ UPDATED PROMPT: Asks for "sugar_level" as a string, not sugars in grams.
             const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), sugar level (High, Medium, or Low), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate") and provide a specific recommendation. Finally, determine if the food is "Diabetic Friendly" (respond with only "Yes" or "No"). Respond with a JSON object.`;
 
@@ -162,16 +162,20 @@ const ImageAnalysis = ({ showCustomModal }) => {
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
-                            "foodItems": { "type": "ARRAY", "items": { "type": "OBJECT", "properties": { 
-                                "foodItem": { "type": "STRING" }, 
-                                "indianName": { "type": "STRING" }, 
-                                "carbohydrates_g": { "type": "NUMBER" }, 
-                                "sugar_level": { "type": "STRING" },
-                                "calories_kcal": { "type": "NUMBER" }, 
-                                "diabeticSuitability": { "type": "STRING" }, 
-                                "diabeticFriendly": { "type": "STRING" },
-                                "recommendation": { "type": "STRING" } 
-                            } } },
+                            "foodItems": {
+                                "type": "ARRAY", "items": {
+                                    "type": "OBJECT", "properties": {
+                                        "foodItem": { "type": "STRING" },
+                                        "indianName": { "type": "STRING" },
+                                        "carbohydrates_g": { "type": "NUMBER" },
+                                        "sugar_level": { "type": "STRING" },
+                                        "calories_kcal": { "type": "NUMBER" },
+                                        "diabeticSuitability": { "type": "STRING" },
+                                        "diabeticFriendly": { "type": "STRING" },
+                                        "recommendation": { "type": "STRING" }
+                                    }
+                                }
+                            },
                             "otherItems": { "type": "ARRAY", "items": { "type": "STRING" } },
                             "overallSummaryForDiabetics": { "type": "STRING" }
                         }
@@ -218,7 +222,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                         ...finalResult
                     });
                     setAnalysisDocId(docRef.id);
-                    
+
                     if (goalUpdate) {
                         showCustomModal("Analysis saved! The nutritional data will be applied to your goals.");
                     } else {
@@ -234,7 +238,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
             }
         };
     };
-    
+
     // Helper to determine color based on sugar level
     const getSugarColor = (level) => {
         const sugarLevel = level?.toLowerCase();
@@ -360,32 +364,44 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                     g
                                                 </span>
                                             </div>
-                                            
-                                            <div className="space-y-2 text-sm text-gray-700 mt-4">
+
+                                            <div className=" text-sm text-gray-700 mt-4">
                                                 <p className="flex items-center gap-2">
                                                     🍞 <span className="font-medium">Carbs:</span>
                                                     <span>
                                                         {calculateNutrition(item.carbohydrates_g, foodAmounts[item.id])} g
                                                     </span>
                                                 </p>
-                                                
+
                                                 {/* ✅ UPDATED: Display sugar level with colors */}
-                                                <p className="flex items-center gap-2">
+
+
+                                                <p className="flex items-center gap-2 mt-2">
+                                                    🔥 <span className="font-medium">Calories:</span>
+                                                    <span className="px-2 py-1 bg-red-100 text-red-600 rounded-lg font-semibold">
+                                                        {calculateNutrition(item.calories_kcal, foodAmounts[item.id])} kcal
+                                                    </span>
+                                                </p>
+                                               
+                                                <p className="flex items-center gap-2 bg-blue-50 text-blue-800 rounded-xl flex items-center gap-2 bg-blue-50 text-blue-800 rounded-xl flex items-center gap-2 bg-gradient-to-r from-blue-100 via-teal-50 to-green-100 text-blue-900 px-1 py-1 rounded-2xl shadow-sm justify-center mt-3 mb-1 ">
+                                                      🩺   <span className="font-medium">For Diabetic Patient ⬇️</span>
+                                                </p>
+                                                <hr/>
+                                                <p className="flex items-center gap-2 mt-3">
                                                     🍬 <span className="font-medium">Sugar Level:</span>
                                                     <span className={`font-semibold ${getSugarColor(item.sugar_level)}`}>
                                                         {item.sugar_level || "N/A"}
                                                     </span>
                                                 </p>
 
-                                                <p className="flex items-center gap-2">
-                                                    🔥 <span className="font-medium">Calories:</span>
-                                                    <span className="px-2 py-1 bg-red-100 text-red-600 rounded-lg font-semibold">
-                                                        {calculateNutrition(item.calories_kcal, foodAmounts[item.id])} kcal
+                                                <p className="flex items-center gap-2  mt-3">
+                                                    ✅ <span className="font-medium">Suitability:</span>
+                                                    <span className="text-blue-700 font-semibold">
+                                                        {item.diabeticSuitability}
                                                     </span>
                                                 </p>
-
-                                                <div className="pt-2">
-                                                    <p className="flex items-center gap-2">
+                                                <div className="">
+                                                    <p className="flex items-center gap-2 mt-3">
                                                         <ShieldCheck className={`w-4 h-4 ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-600' : 'text-red-600'}`} />
                                                         <span className="font-medium">Diabetic Friendly:</span>
                                                         <span className={`font-semibold ${item.diabeticFriendly?.toLowerCase() === 'yes' ? 'text-green-700' : 'text-red-700'}`}>
@@ -393,12 +409,12 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         </span>
                                                     </p>
                                                     {item.diabeticFriendly?.toLowerCase() === 'yes' &&
-                                                        <p className="text-xs text-gray-500 ml-6 -mt-1">
+                                                        <p className="text-xs text-gray-500 ml-6 mt-1">
                                                             ("Yes" means this food is generally suitable for a diabetic diet.)
                                                         </p>
                                                     }
                                                     {item.diabeticFriendly?.toLowerCase() === 'no' &&
-                                                        <p className="text-xs text-gray-500 ml-6 -mt-1">
+                                                        <p className="text-xs text-gray-500 ml-6 mt-1">
                                                             ("No" means this food should be eaten with caution as it may raise blood sugar.)
                                                         </p>
                                                     }
@@ -406,12 +422,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
 
                                                 {!instantNutrientMode && (
                                                     <>
-                                                        <p className="flex items-center gap-2 mt-3">
-                                                            ✅ <span className="font-medium">Suitability:</span>
-                                                            <span className="text-blue-700 font-semibold">
-                                                                {item.diabeticSuitability}
-                                                            </span>
-                                                        </p>
+
                                                         <div className="mt-3">
                                                             <p className="flex items-center gap-2 font-medium">
                                                                 💡 Recommendation:
@@ -428,13 +439,13 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                 </ul>
                             </div>
                         )}
-                        
+
                         {analysisResult.otherItems?.length > 0 && !instantNutrientMode && (
                             <p className="text-gray-700 mt-6">
                                 <strong>Other Items:</strong> {analysisResult.otherItems.join(", ")}
                             </p>
                         )}
-                        
+
                         {displayedOverallSummary && !instantNutrientMode && (
                             <div className="mt-4 bg-gray-50 p-4 rounded-xl border">
                                 <h4 className="font-semibold text-gray-800 mb-2">Overall Summary for Diabetics</h4>

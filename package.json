@@ -10,14 +10,21 @@
     "file-saver": "^2.0.5",
     "file-server": "^2.2.1",
     "firebase": "^10.7.1",
+    "framer-motion": "^12.23.24",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^3.0.3",
+    "lodash": "^4.17.21",
     "lucide-react": "^0.344.0",
     "motion": "^12.23.24",
     "react": "^18.3.1",
+    "react-beautiful-dnd": "^13.1.1",
     "react-circular-progressbar": "^2.2.0",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",
     "react-scripts": "5.0.1",
-    "recharts": "^2.15.4"
+    "react-speech-recognition": "^4.0.1",
+    "recharts": "^2.15.4",
+    "zustand": "^5.0.8"
   },
   "scripts": {
     "start": "react-scripts start",
