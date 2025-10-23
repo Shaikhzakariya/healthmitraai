@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndP
 import { doc, setDoc, getDoc, collection, onSnapshot, addDoc, serverTimestamp, query, orderBy, updateDoc, deleteDoc, where, getDocs } from 'firebase/firestore';
 import {
     Calendar, Utensils, Activity, Droplet, History, Home, Loader2, PlusCircle, Trash2, Edit,
-    BarChart2, Pill, BrainCircuit,
+    BarChart2, Pill, BrainCircuit,MessageSquare,
     Camera, Target, Bot, UserPlus, LogIn, LogOut, Flame, Candy, Menu, X
 } from 'lucide-react';
 
@@ -31,6 +31,7 @@ import ReportsPage from './components/pages/ReportsPage';
 import MedicationTracker from './components/pages/MedicationTracker/MedicationTracker';
 import MealPlannerPage from './components/pages/MealPlannerPage';
 import AI_Coach from './components/pages/AI_CoachPage';
+import ContactFeedbackPage from './components/pages/ContactFeedbackPage';
 
 const App = () => {
     const [userId, setUserId] = useState(null);
@@ -132,6 +133,7 @@ const App = () => {
             case 'imageAnalysisHistory': return <ImageAnalysisHistory showCustomModal={showCustomModal} />;
             case 'goals': return <GoalsPage showCustomModal={showCustomModal} />;
             case 'chatbot': return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
+            case 'contactFeedbackPage': return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
             default: return <Dashboard />;
         }
     };
@@ -139,18 +141,19 @@ const App = () => {
     // Navigation items definition
     const navLinks = [
         { page: 'dashboard', label: 'Dashboard', icon: <Home className="w-5 h-5" /> },
-        { page: 'glucose', label: 'Glucose', icon: <Droplet className="w-5 h-5" /> },
         { page: 'food', label: 'Food', icon: <Utensils className="w-5 h-5" /> },
+        { page: 'glucose', label: 'Glucose', icon: <Droplet className="w-5 h-5" /> },
         { page: 'exercise', label: 'Exercise', icon: <Activity className="w-5 h-5" /> },
-        { page: 'goals', label: 'Goals', icon: <Target className="w-5 h-5" /> },
         { page: 'imageAnalysis', label: 'Analyze Food', icon: <Camera className="w-5 h-5" /> },
+        { page: 'imageAnalysisHistory', label: 'Image Analyzed Dashboard', icon: <Camera className="w-5 h-5" /> },
+        { page: 'goals', label: 'Goals', icon: <Target className="w-5 h-5" /> },
+        { page: 'chatbot', label: 'AI Assistant', icon: <Bot className="w-5 h-5" /> },
         { page: 'history', label: 'History', icon: <History className="w-5 h-5" /> },
         { page: 'reportspage', label: 'Reports', icon: <BarChart2 className="w-5 h-5" /> },
         { page: 'medicationtracker', label: 'Meds', icon: <Pill className="w-5 h-5" /> },
         { page: 'mealplannerpage', label: 'Meal Plan', icon: <Utensils className="w-5 h-5" /> },
         { page: 'Ai_Coach', label: 'AI Coach', icon: <BrainCircuit className="w-5 h-5" /> },
-        { page: 'imageAnalysisHistory', label: 'Image Analyzed Dashboard', icon: <Camera className="w-5 h-5" /> },
-        { page: 'chatbot', label: 'AI Assistant', icon: <Bot className="w-5 h-5" /> }
+        { page: 'contactFeedbackPage', label: 'Contact & FeedBack', icon: <MessageSquare className="w-5 h-5" /> }
     ];
 
     const authLinks = [
