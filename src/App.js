@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react"; // --- IMPORTED: Added useRef ---
+import React, { useState, useEffect } from "react";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -8,12 +8,7 @@ import {
   GoogleAuthProvider,
   signOut,
 } from "firebase/auth";
-import {
-  doc,
-  setDoc,
-  getDoc,
-  serverTimestamp,
-} from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
 import {
   Calendar,
   Utensils,
@@ -35,7 +30,6 @@ import {
   X,
   Menu,
   Check,
-  // --- REMOVED: ChevronDown is no longer needed ---
 } from "lucide-react";
 
 import { auth, db } from "./firebase/config";
@@ -58,7 +52,7 @@ import MealPlannerPage from "./components/pages/MealPlannerPage";
 import AI_Coach from "./components/pages/AI_CoachPage";
 import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
 
-// --- Theme Colors ---
+// Theme presets
 const themeColors = [
   { name: "blue", color: "bg-blue-500" },
   { name: "green", color: "bg-green-500" },
@@ -67,60 +61,37 @@ const themeColors = [
   { name: "amber", color: "bg-amber-500" },
 ];
 
-// --- UPDATED: Added Hex codes for the dynamic scrollbar style ---
 const themeHexColors = {
-  blue: { thumb: '#60a5fa', hover: '#3b82f6' }, // blue-400, blue-600
-  green: { thumb: '#4ade80', hover: '#22c55e' }, // green-400, green-600
-  indigo: { thumb: '#818cf8', hover: '#6366f1' }, // indigo-400, indigo-600
-  rose: { thumb: '#f472b6', hover: '#e11d48' }, // rose-400, rose-600
-  amber: { thumb: '#fbbf24', hover: '#f59e0b' }, // amber-400, amber-600
+  blue: { thumb: "#60a5fa", hover: "#3b82f6" },
+  green: { thumb: "#4ade80", hover: "#22c55e" },
+  indigo: { thumb: "#818cf8", hover: "#6366f1" },
+  rose: { thumb: "#f472b6", hover: "#e11d48" },
+  amber: { thumb: "#fbbf24", hover: "#f59e0b" },
 };
 
+const getThemeHeaderClass = (color) => ({
+  blue: "from-blue-600 to-blue-800",
+  green: "from-green-600 to-green-800",
+  indigo: "from-indigo-600 to-indigo-800",
+  rose: "from-rose-600 to-rose-800",
+  amber: "from-amber-600 to-amber-800",
+}[color] || "from-blue-600 to-blue-800");
 
-const getThemeHeaderClass = (color) => {
-  switch (color) {
-    case "green":
-      return "from-green-600 to-green-800";
-    case "indigo":
-      return "from-indigo-600 to-indigo-800";
-    case "rose":
-      return "from-rose-600 to-rose-800";
-    case "amber":
-      return "from-amber-600 to-amber-800";
-    default:
-      return "from-blue-600 to-blue-800";
-  }
-};
+const getThemeTextClass = (color) => ({
+  blue: "text-blue-600",
+  green: "text-green-600",
+  indigo: "text-indigo-600",
+  rose: "text-rose-600",
+  amber: "text-amber-600",
+}[color] || "text-blue-600");
 
-const getThemeTextClass = (color) => {
-  switch (color) {
-    case "green":
-      return "text-green-600";
-    case "indigo":
-      return "text-indigo-600";
-    case "rose":
-      return "text-rose-600";
-    case "amber":
-      return "text-amber-600";
-    default:
-      return "text-blue-600";
-  }
-};
-
-const getThemeBgClass = (color) => {
-  switch (color) {
-    case "green":
-      return "bg-green-50";
-    case "indigo":
-      return "bg-indigo-50";
-    case "rose":
-      return "bg-rose-50";
-    case "amber":
-      return "bg-amber-50";
-    default:
-      return "bg-blue-50";
-  }
-};
+const getThemeBgClass = (color) => ({
+  blue: "bg-blue-50",
+  green: "bg-green-50",
+  indigo: "bg-indigo-50",
+  rose: "bg-rose-50",
+  amber: "bg-amber-50",
+}[color] || "bg-blue-50");
 
 const App = () => {
   const [userId, setUserId] = useState(null);
@@ -133,10 +104,7 @@ const App = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [themeColor, setThemeColor] = useState("blue");
 
-  // --- REMOVED: State and Ref for scroll detection ---
-  // const [isScrolledToBottom, setIsScrolledToBottom] = useState(false);
-  // const navRef = useRef(null);
-
+  // Firebase user auth listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -153,9 +121,6 @@ const App = () => {
     });
     return () => unsubscribe();
   }, []);
-
-  // --- REMOVED: Effect to handle sidebar scroll detection ---
-  // useEffect(() => { ... }, [isDrawerOpen]); 
 
   const checkOrCreateUserProfile = async (firestore, user) => {
     const userDocRef = doc(firestore, `users/${user.uid}`);
@@ -232,7 +197,6 @@ const App = () => {
         <LoginPage onNavigate={setCurrentPage} onLogin={handleLogin} onGoogleLogin={handleGoogleLogin} />
       );
     }
-
     switch (currentPage) {
       case "dashboard": return <Dashboard />;
       case "glucose": return <GlucoseTracker showCustomModal={showCustomModal} />;
@@ -262,10 +226,8 @@ const App = () => {
 
   return (
     <AppContext.Provider value={{ db, auth, userId, showCustomModal, isAuthenticated, themeColor }}>
-      {/* --- UPDATED: Dynamic Scrollbar Style --- */}
       <style>{`
         :root {
-          /* Create CSS variables from the theme state */
           --theme-color-thumb: ${themeHexColors[themeColor].thumb};
           --theme-color-hover: ${themeHexColors[themeColor].hover};
         }
@@ -273,115 +235,94 @@ const App = () => {
           width: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-track {
-          background: #f1f5f9; /* bg-slate-100 */
+          background: #f1f5f9;
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background-color: var(--theme-color-thumb); /* Use theme color */
+          background-color: var(--theme-color-thumb);
           border-radius: 10px;
-          border: 2px solid #f1f5f9; /* "padding" effect */
+          border: 2px solid #f1f5f9;
           transition: background-color 0.3s ease;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background-color: var(--theme-color-hover); /* Use theme hover color */
-        }
-        /* For Firefox */
-        .custom-scrollbar {
-           scrollbar-width: thin;
-           scrollbar-color: var(--theme-color-thumb) #f1f5f9;
+          background-color: var(--theme-color-hover);
         }
       `}</style>
 
-      <div className="min-h-screen bg-gray-50 text-gray-800 flex flex-col font-inter">
+      <div className="min-h-screen flex flex-col font-inter bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800">
         {/* Side Drawer */}
-        <div className={`fixed inset-0 z-50 flex transition-transform duration-300 ${isDrawerOpen ? "translate-x-0" : "-translate-x-full"}`}>
-          <aside className="relative w-72 max-w-[80vw] bg-white shadow-2xl flex flex-col rounded-r-3xl border-r border-gray-100">
-            <div className="flex items-center justify-between p-4 border-b border-gray-200">
-              <h2 className={`text-2xl font-bold ${getThemeTextClass(themeColor)}`}>Menu</h2>
-              <button onClick={() => setIsDrawerOpen(false)} className="p-2 rounded-full hover:bg-gray-100 transition">
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
-            {/* --- UPDATED: Navigation Wrapper with Scroll Hint --- */}
-            <div className="relative flex-grow overflow-hidden">
-              
-              {/* The scrollable list */}
-              <nav 
-                // ref={navRef} // --- REMOVED: Ref no longer needed ---
-                className="absolute inset-0 p-4 space-y-2 overflow-y-auto custom-scrollbar"
-              >
-                {(isAuthenticated ? navLinks : authLinks).map(link => (
-                  <button
-                    key={link.page}
-                    onClick={() => {
-                      setCurrentPage(link.page);
-                      setIsDrawerOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${
-                      currentPage === link.page
-                        ? `${getThemeBgClass(themeColor)} ${getThemeTextClass(themeColor)} shadow-inner font-semibold`
-                        : "text-gray-600 hover:bg-gray-100 hover:shadow-sm"
-                    }`}
-                  >
-                    {link.icon}
-                    <span>{link.label}</span>
-                  </button>
-                ))}
-              </nav>
-
-              {/* --- REMOVED: Animated Scroll Hint --- */}
-              {/* The gradient fade and bouncing arrow have been removed. */}
-
-            </div>
-
-            <div className="p-4 border-t border-gray-200">
-              <h3 className="text-xs font-semibold text-gray-500 uppercase mb-2">Theme</h3>
-              <div className="flex justify-around">
+        <div className={`fixed inset-0 z-50 flex transition-all duration-500 ${isDrawerOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-full pointer-events-none"}`}>
+          <aside className="relative w-72 max-w-[85vw] backdrop-blur-xl bg-white/70 dark:bg-gray-800/80 shadow-2xl border-r border-white/30 rounded-r-3xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-4 border-b border-white/30">
+              <h2 className={`text-2xl font-bold mr-2 ${getThemeTextClass(themeColor)}`}>Menu</h2>
+              <div className="flex items-center gap-3">
                 {themeColors.map((theme) => (
                   <button
                     key={theme.name}
                     onClick={() => setThemeColor(theme.name)}
-                    className={`w-8 h-8 rounded-full ${theme.color} ${
-                      themeColor === theme.name
-                        ? "ring-2 ring-offset-2 ring-gray-400"
-                        : "opacity-75 hover:opacity-100"
+                    className={`relative w-5 h-5 rounded-full ${theme.color} transition-transform duration-300 shadow-md hover:scale-110 ${
+                      themeColor === theme.name ? "ring-2 ring-white scale-110" : "opacity-80"
                     }`}
                   >
-                    {themeColor === theme.name && <Check className="w-5 h-5 m-auto text-white" />}
+                    {themeColor === theme.name && (
+                      <Check className="w-4 h-4 text-white absolute inset-0 m-auto" />
+                    )}
                   </button>
                 ))}
+                <button onClick={() => setIsDrawerOpen(false)} className="p-2 hover:bg-gray-200/40 rounded-full transition">
+                  <X className="w-6 h-6" />
+                </button>
               </div>
             </div>
-          </aside>
 
-          <div className="flex-grow bg-black bg-opacity-50" onClick={() => setIsDrawerOpen(false)} />
+            <nav className="p-4 flex-1 overflow-y-auto custom-scrollbar">
+              {(isAuthenticated ? navLinks : authLinks).map((link) => (
+                <button
+                  key={link.page}
+                  onClick={() => {
+                    setCurrentPage(link.page);
+                    setIsDrawerOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${
+                    currentPage === link.page
+                      ? `${getThemeBgClass(themeColor)} ${getThemeTextClass(themeColor)} shadow-inner font-semibold`
+                      : "text-gray-600 hover:bg-gray-200/60 hover:shadow-sm"
+                  }`}
+                >
+                  {link.icon}
+                  <span>{link.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <div className="flex-grow bg-black/40 backdrop-blur-sm" onClick={() => setIsDrawerOpen(false)} />
         </div>
 
         {/* Header */}
-        <header className={`bg-gradient-to-r ${getThemeHeaderClass(themeColor)} text-white p-4 shadow-lg sticky top-0 z-40`}>
+        <header className={`sticky top-0 z-40 bg-gradient-to-r ${getThemeHeaderClass(themeColor)} text-white p-4 shadow-xl backdrop-blur-xl`}>
           <div className="container mx-auto flex justify-between items-center">
             <div className="flex items-center gap-4">
-              <button onClick={() => setIsDrawerOpen(true)} className="p-2 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30">
+              <button onClick={() => setIsDrawerOpen(true)} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition">
                 <Menu className="w-6 h-6" />
               </button>
-              <h1 className="text-2xl sm:text-3xl font-bold">Health Mitra</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-wide">Health Mitra</h1>
             </div>
             {isAuthenticated && (
-              <button onClick={handleLogout} className="p-2 rounded-full bg-white bg-opacity-20 hover:bg-opacity-30">
+              <button onClick={handleLogout} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition">
                 <LogOut className="w-5 h-5" />
               </button>
             )}
           </div>
         </header>
 
-        <main className="flex-grow container mx-auto md:p-6">{renderPage()}</main>
+        <main className="flex-grow container mx-auto px-4 sm:px-6 py-6 transition-all duration-300">{renderPage()}</main>
 
-        {showModal && <CustomModal content={modalContent} onConfirm={modalAction} onCancel={closeCustomModal} />}
+        {showModal && (
+          <CustomModal content={modalContent} onConfirm={modalAction} onCancel={closeCustomModal} />
+        )}
       </div>
     </AppContext.Provider>
   );
 };
 
 export default App;
-
