@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 
 const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
+    const [name, setName] = useState('');
+    const [phone, setPhone] = useState('');
+    const [city, setCity] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -15,8 +18,12 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
             setError("Passwords do not match.");
             return;
         }
+        if (!name.trim() || !phone.trim() || !city.trim()) {
+            setError("Please fill in all fields.");
+            return;
+        }
         try {
-            await onRegister(email, password);
+            await onRegister(email, password, name, phone, city);
             setVerificationSent(true);
         } catch (err) {
             setError(err.message);
@@ -42,6 +49,30 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
+                    <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Full Name"
+                        className="w-full p-3 rounded-xl bg-gray-700 border border-purple-600/50 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
+                        required
+                    />
+                    <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Phone Number"
+                        className="w-full p-3 rounded-xl bg-gray-700 border border-purple-600/50 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
+                        required
+                    />
+                    <input
+                        type="text"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="City"
+                        className="w-full p-3 rounded-xl bg-gray-700 border border-purple-600/50 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
+                        required
+                    />
                     <input
                         type="email"
                         value={email}

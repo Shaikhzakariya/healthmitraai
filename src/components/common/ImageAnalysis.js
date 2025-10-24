@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, updateDoc, increment } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext'; // Assuming AppContext is in a contexts folder
 import { Loader2, Camera, Utensils, AlertCircle, Info, ShieldCheck } from 'lucide-react';
 
@@ -189,9 +189,26 @@ const ImageAnalysis = ({ showCustomModal }) => {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload),
                 });
-                if (!response.ok) throw new Error(`API error: ${response.status} ${await response.text()}`);
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`API error: ${response.status} ${errorText}`);
+                }
 
                 const result = await response.json();
+
+                // UPDATED: Track token usage if available in response
+                if (result.usageMetadata && db && userId) {
+                    const promptTokens = result.usageMetadata.promptTokenCount || 0;
+                    const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
+                    const additionalTokens = promptTokens + completionTokens;
+                    if (additionalTokens > 0) {
+                        const userDocRef = doc(db, `users/${userId}`);
+                        await updateDoc(userDocRef, {
+                            totalTokensUsed: increment(additionalTokens)
+                        }).catch(console.error);
+                    }
+                }
+
                 const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!jsonString) throw new Error("Empty response from AI.");
 
@@ -382,11 +399,11 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         {calculateNutrition(item.calories_kcal, foodAmounts[item.id])} kcal
                                                     </span>
                                                 </p>
-                                               
+
                                                 <p className="flex items-center gap-2 bg-blue-50 text-blue-800 rounded-xl flex items-center gap-2 bg-blue-50 text-blue-800 rounded-xl flex items-center gap-2 bg-gradient-to-r from-blue-100 via-teal-50 to-green-100 text-blue-900 px-1 py-1 rounded-2xl shadow-sm justify-center mt-3 mb-1 ">
-                                                      🩺   <span className="font-medium">For Diabetic Patient ⬇️</span>
+                                                    🩺   <span className="font-medium">For Diabetic Patient ⬇️</span>
                                                 </p>
-                                                <hr/>
+                                                <hr />
                                                 <p className="flex items-center gap-2 mt-3">
                                                     🍬 <span className="font-medium">Sugar Level:</span>
                                                     <span className={`font-semibold ${getSugarColor(item.sugar_level)}`}>

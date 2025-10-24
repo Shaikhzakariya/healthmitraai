@@ -7,8 +7,9 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   signOut,
+  updateProfile, // UPDATED: Added for updating displayName
 } from "firebase/auth";
-import { doc, setDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, getDoc, serverTimestamp, increment, updateDoc } from "firebase/firestore"; // UPDATED: Added increment, updateDoc
 import {
   Calendar,
   Utensils,
@@ -30,12 +31,14 @@ import {
   X,
   Menu,
   Check,
+  User, // NEW: For profile icon
 } from "lucide-react";
 
 import { auth, db } from "./firebase/config";
 import AppContext from "./contexts/AppContext";
 import LoginPage from "./components/auth/LoginPage";
 import RegisterPage from "./components/auth/RegisterPage";
+import ProfilePage from "./components/pages/ProfilePage"; // NEW: Import ProfilePage
 import CustomModal from "./components/common/CustomModal";
 import Dashboard from "./components/pages/Dashboard";
 import GlucoseTracker from "./components/common/GlucoseTracker";
@@ -122,14 +125,19 @@ const App = () => {
     return () => unsubscribe();
   }, []);
 
-  const checkOrCreateUserProfile = async (firestore, user) => {
+  // UPDATED: Enhanced checkOrCreateUserProfile to include new fields and tokens
+  const checkOrCreateUserProfile = async (firestore, user, additionalData = {}) => {
     const userDocRef = doc(firestore, `users/${user.uid}`);
     const userDocSnap = await getDoc(userDocRef);
     if (!userDocSnap.exists()) {
       await setDoc(userDocRef, {
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName || null,
+        displayName: additionalData.name || user.displayName || null, // UPDATED: Use provided name
+        name: additionalData.name || null, // NEW: Store name separately
+        phone: additionalData.phone || null, // NEW
+        city: additionalData.city || null, // NEW
+        totalTokensUsed: 0, // NEW: Initialize tokens
         provider: user.providerData[0].providerId,
         createdAt: serverTimestamp(),
       });
@@ -143,9 +151,19 @@ const App = () => {
     }
   };
 
-  const handleRegister = async (email, password) => {
+  // UPDATED: handleRegister to accept name, phone, city and update profile
+  const handleRegister = async (email, password, name, phone, city) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await sendEmailVerification(userCredential.user);
+    const user = userCredential.user;
+    
+    // NEW: Update Firebase Auth displayName
+    await updateProfile(user, { displayName: name });
+    
+    // NEW: Send verification
+    await sendEmailVerification(user);
+    
+    // UPDATED: Pass additional data to profile creation
+    await checkOrCreateUserProfile(db, user, { name, phone, city });
   };
 
   const handleGoogleLogin = async () => {
@@ -154,6 +172,19 @@ const App = () => {
   };
 
   const handleLogout = async () => await signOut(auth);
+
+  // NEW: Helper function to update tokens after AI call (to be called in AI components)
+  const updateUserTokens = async (additionalTokens) => {
+    if (!userId) return;
+    try {
+      const userDocRef = doc(db, `users/${userId}`);
+      await updateDoc(userDocRef, {
+        totalTokensUsed: increment(additionalTokens)
+      });
+    } catch (error) {
+      console.error('Error updating tokens:', error);
+    }
+  };
 
   const showCustomModal = (content, action = null) => {
     setModalContent(content);
@@ -167,6 +198,7 @@ const App = () => {
     setModalAction(null);
   };
 
+  // UPDATED: navLinks to include profile
   const navLinks = [
     { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
     { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
@@ -181,6 +213,7 @@ const App = () => {
     { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
     { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
     { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
+    { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> }, // NEW
     { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
   ];
 
@@ -189,10 +222,11 @@ const App = () => {
     { page: "register", label: "Register", icon: <UserPlus className="w-5 h-5" /> },
   ];
 
+  // UPDATED: renderPage to include profile
   const renderPage = () => {
     if (!isAuthenticated) {
       return currentPage === "register" ? (
-        <RegisterPage onNavigate={setCurrentPage} onRegister={handleRegister} onGoogleLogin={handleGoogleLogin} />
+        <RegisterPage onNavigate={setCurrentPage} onRegister={(email, password, name, phone, city) => handleRegister(email, password, name, phone, city)} onGoogleLogin={handleGoogleLogin} /> // UPDATED: Pass additional params
       ) : (
         <LoginPage onNavigate={setCurrentPage} onLogin={handleLogin} onGoogleLogin={handleGoogleLogin} />
       );
@@ -211,6 +245,7 @@ const App = () => {
       case "imageAnalysisHistory": return <ImageAnalysisHistory showCustomModal={showCustomModal} />;
       case "goals": return <GoalsPage showCustomModal={showCustomModal} />;
       case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
+      case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />; // NEW
       case "contactFeedbackPage": return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
       default: return <Dashboard />;
     }
@@ -225,7 +260,7 @@ const App = () => {
   }
 
   return (
-    <AppContext.Provider value={{ db, auth, userId, showCustomModal, isAuthenticated, themeColor }}>
+    <AppContext.Provider value={{ db, auth, userId, showCustomModal, isAuthenticated, themeColor, updateUserTokens }}> {/* UPDATED: Added updateUserTokens to context */}
       <style>{`
         :root {
           --theme-color-thumb: ${themeHexColors[themeColor].thumb};

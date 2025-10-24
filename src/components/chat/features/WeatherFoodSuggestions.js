@@ -1,9 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, Cloudy, Sparkles, Sun, CloudRain, Snowflake } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
 import { renderBotMessage } from '../../../utils/messageRenderer';
-
+import {
+    doc,
+    setDoc,
+    getDoc,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp,
+    deleteDoc,
+    updateDoc,
+    increment,
+    getDocs
+} from 'firebase/firestore';
+import AppCont from '../../../contexts/AppContext';
 const WeatherFoodSuggestions = ({ onGoBack }) => {
+     const { db, userId, isAuthenticated } = useContext(AppCont);
     const [location, setLocation] = useState('');
     const [weather, setWeather] = useState(null);
     const [suggestions, setSuggestions] = useState(null);
@@ -21,7 +37,7 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
         };
         return conditions[condition] || conditions["Hot Day"];
     };
-    
+
     const getSuggestions = async (loc, cond) => {
         if (!loc) {
             setError("Please enter a location.");
@@ -41,20 +57,33 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
 
             const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
             const payload = { contents: chatHistory };
-        
+
             const response = await retryWithExponentialBackoff(async () => {
-             const res = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                const res = await fetch("/.netlify/functions/generateContent", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!res.ok) throw new Error(`API error: ${res.status}`);
                 return res.json();
             });
 
             if (response.candidates && response.candidates.length > 0) {
                 const fullText = response.candidates[0].content.parts[0].text;
-                
+
+                // UPDATED: Track token usage if available in response
+                if (response.usageMetadata && db && userId) {
+                    const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                    const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                    const additionalTokens = promptTokens + completionTokens;
+                    if (additionalTokens > 0) {
+                        const userDocRef = doc(db, `users/${userId}`);
+                        await updateDoc(userDocRef, {
+                            totalTokensUsed: increment(additionalTokens)
+                        }).catch(console.error);
+                    }
+                }
+
                 // Split the text into intro and main content
                 const parts = fullText.split('|||');
                 if (parts.length > 1) {
@@ -109,13 +138,13 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
                             />
                             <div className="grid grid-cols-1 gap-4">
                                 <button onClick={() => getSuggestions(location, "Hot Day")} className="flex items-center justify-center space-x-2 bg-yellow-500/80 text-white px-4 py-3 rounded-full hover:bg-yellow-600 transition-all duration-200 shadow-lg transform hover:scale-105">
-                                    <Sun size={20}/> <span>Hot Day</span>
+                                    <Sun size={20} /> <span>Hot Day</span>
                                 </button>
                                 <button onClick={() => getSuggestions(location, "Rainy Day")} className="flex items-center justify-center space-x-2 bg-blue-500/80 text-white px-4 py-3 rounded-full hover:bg-blue-600 transition-all duration-200 shadow-lg transform hover:scale-105">
-                                    <CloudRain size={20}/> <span>Rainy Day</span>
+                                    <CloudRain size={20} /> <span>Rainy Day</span>
                                 </button>
                                 <button onClick={() => getSuggestions(location, "Cold Day")} className="flex items-center justify-center space-x-2 bg-cyan-500/80 text-white px-4 py-3 rounded-full hover:bg-cyan-600 transition-all duration-200 shadow-lg transform hover:scale-105">
-                                    <Snowflake size={20}/> <span>Cold Day</span>
+                                    <Snowflake size={20} /> <span>Cold Day</span>
                                 </button>
                             </div>
                         </div>
@@ -145,13 +174,13 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
                                 Ideas for a {weather.condition} Day in {location} {weather.icon}
                             </h3>
                         </div>
-                        
+
                         {/* CHANGED: Optimized Answer Layout */}
                         {intro && (
                             <p className="mb-4 text-gray-300">{intro}</p>
                         )}
                         {suggestions && intro && (
-                             <hr className="my-4 border-purple-700/50" />
+                            <hr className="my-4 border-purple-700/50" />
                         )}
                         {suggestions && (
                             <div className="prose prose-invert max-w-none bot-prose">
@@ -161,7 +190,7 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
                     </div>
                 )}
             </div>
-            
+
             {/* Footer */}
             {suggestions && (
                 <div className="flex-shrink-0 pt-1 flex justify-center">

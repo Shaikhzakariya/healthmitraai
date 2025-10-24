@@ -1,9 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, Utensils, MapPin, Sparkles } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
 import { renderBotMessage } from '../../../utils/messageRenderer';
+import {
+    doc,
+    setDoc,
+    getDoc,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp,
+    deleteDoc,
+    updateDoc,
+    increment,
+    getDocs
+} from 'firebase/firestore';
+import AppCont from '../../../contexts/AppContext';
 
 const CityFoodSuggestionsComponent = ({ onGoBack }) => {
+    const { db, userId, isAuthenticated } = useContext(AppCont);
     const [selectedCity, setSelectedCity] = useState('');
     const [suggestions, setSuggestions] = useState(null);
     const [intro, setIntro] = useState(''); // State for the intro paragraph
@@ -66,7 +83,22 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
         const responseData = await retryWithExponentialBackoff(makeApiCall);
 
         if (responseData?.candidates?.[0]?.content?.parts?.[0]?.text) {
-            return responseData.candidates[0].content.parts[0].text;
+            const text = responseData.candidates[0].content.parts[0].text;
+        
+        // UPDATED: Track token usage if available in response
+        if (responseData.usageMetadata) {
+            const promptTokens = responseData.usageMetadata.promptTokenCount || 0;
+            const completionTokens = responseData.usageMetadata.candidatesTokenCount || 0;
+            const additionalTokens = promptTokens + completionTokens;
+            if (additionalTokens > 0 && db && userId) {
+                const userDocRef = doc(db, `users/${userId}`);
+                await updateDoc(userDocRef, {
+                    totalTokensUsed: increment(additionalTokens)
+                }).catch(console.error);
+            }
+        }
+        
+        return text;
         } else {
             throw new Error("Failed to get a valid response from the API.");
         }

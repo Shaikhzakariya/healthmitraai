@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, HeartPulse, Search, Sparkles, BrainCircuit, Wind, Zap, HelpCircle } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
 import { renderBotMessage } from '../../../utils/messageRenderer';
+import {
+    doc,
+    updateDoc,
+    increment
+} from 'firebase/firestore';
+import AppContext from '../../../contexts/AppContext';
 
 const SymptomRecommender = ({ onGoBack }) => {
+
+     const { db, userId, isAuthenticated } = useContext(AppContext);
     const [symptom, setSymptom] = useState('');
     const [result, setResult] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -32,20 +40,34 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
 
             const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
             const payload = { contents: chatHistory };
-          
+
 
             const response = await retryWithExponentialBackoff(async () => {
                 const res = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!res.ok) throw new Error(`API error: ${res.status}`);
                 return res.json();
             });
 
             if (response.candidates && response.candidates.length > 0) {
                 const text = response.candidates[0].content.parts[0].text;
+
+                // UPDATED: Track token usage if available in response
+                if (response.usageMetadata && db && userId) {
+                    const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                    const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                    const additionalTokens = promptTokens + completionTokens;
+                    if (additionalTokens > 0) {
+                        const userDocRef = doc(db, `users/${userId}`);
+                        await updateDoc(userDocRef, {
+                            totalTokensUsed: increment(additionalTokens)
+                        }).catch(console.error);
+                    }
+                }
+
                 setResult(text);
             } else {
                 throw new Error("Failed to get a response from the API.");
@@ -92,10 +114,10 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
                                     onClick={() => handleRecommendation()}
                                     className="bg-gradient-to-r from-purple-600 to-pink-500 text-white p-3 rounded-full shadow-lg hover:from-purple-700 hover:to-pink-600 transition-all duration-300 transform hover:scale-105 active:scale-95"
                                 >
-                                    <Search size={20}/>
+                                    <Search size={20} />
                                 </button>
                             </div>
-                             <div className="text-gray-400 text-sm">Or try one of these common concerns:</div>
+                            <div className="text-gray-400 text-sm">Or try one of these common concerns:</div>
                             <div className="grid grid-cols-2 gap-3">
                                 {exampleSymptoms.map(ex => (
                                     <button key={ex.label} onClick={() => handleRecommendation(ex.label)} className="bg-gray-700/80 text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors shadow-md flex items-center justify-center space-x-2">
@@ -108,7 +130,7 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
                     </div>
                 )}
                 {isLoading && (
-                     <div className="flex flex-col items-center justify-center h-full space-y-4">
+                    <div className="flex flex-col items-center justify-center h-full space-y-4">
                         <div className="animate-spin h-10 w-10 text-purple-400">
                             <Sparkles size={40} />
                         </div>
@@ -130,14 +152,14 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
                         </div>
                     </div>
                 )}
-                        <div className="mt-4 flex justify-center">
-                            <button
-                                onClick={() => { setResult(null); setSymptom(''); }}
-                                className="bg-gray-600 text-white p-3 rounded-full shadow-lg hover:bg-gray-700 transition-all duration-300 transform hover:scale-105 active:scale-95"
-                            >
-                                Check another symptom
-                            </button>
-                        </div>
+                <div className="mt-4 flex justify-center">
+                    <button
+                        onClick={() => { setResult(null); setSymptom(''); }}
+                        className="bg-gray-600 text-white p-3 rounded-full shadow-lg hover:bg-gray-700 transition-all duration-300 transform hover:scale-105 active:scale-95"
+                    >
+                        Check another symptom
+                    </button>
+                </div>
             </div>
         </div>
     );

@@ -1,9 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { ChevronLeft, Database, Search, Sparkles, Flame, Beef, Wind, Zap, Droplet, Wheat } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
-
+import {
+    doc,
+    setDoc,
+    getDoc,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp,
+    deleteDoc,
+    updateDoc,
+    increment,
+    getDocs
+} from 'firebase/firestore';
+import AppCont from '../../../contexts/AppContext';
 const FoodLookupPage = ({ onGoBack }) => {
     const [query, setQuery] = useState('');
+    const { db, userId, isAuthenticated } = useContext(AppCont);
     const [suggestions, setSuggestions] = useState([]);
     const [foodData, setFoodData] = useState(null);
     const [initialItems, setInitialItems] = useState([]);
@@ -48,7 +64,7 @@ const FoodLookupPage = ({ onGoBack }) => {
         };
 
         const response = await retryWithExponentialBackoff(async () => {
-          const res = await fetch("/.netlify/functions/generateContent", {
+            const res = await fetch("/.netlify/functions/generateContent", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
@@ -59,12 +75,26 @@ const FoodLookupPage = ({ onGoBack }) => {
 
         if (response.candidates && response.candidates.length > 0) {
             const jsonText = response.candidates[0].content.parts[0].text;
+
+            // UPDATED: Track token usage if available in response
+            if (response.usageMetadata && db && userId) {
+                const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    const userDocRef = doc(db, `users/${userId}`);
+                    await updateDoc(userDocRef, {
+                        totalTokensUsed: increment(additionalTokens)
+                    }).catch(console.error);
+                }
+            }
+
             return JSON.parse(jsonText);
         } else {
             throw new Error(`No nutritional data found for ${foodItem}.`);
         }
     };
-    
+
     useEffect(() => {
         const fetchInitialItems = async () => {
             setIsInitialLoading(true);
@@ -131,7 +161,7 @@ const FoodLookupPage = ({ onGoBack }) => {
             <p className="text-xl font-bold text-white">{value || 'N/A'}</p>
         </div>
     );
-    
+
     const InitialFoodItemCard = ({ item, onClick }) => (
         <button onClick={onClick} className="bg-gray-700 bg-opacity-50 p-4 rounded-2xl shadow-lg border border-purple-600/30 w-full animate-fade-in text-left hover:bg-gray-700 transition-colors">
             <h4 className="text-lg font-bold text-center text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-cyan-500 mb-3">{item.foodName}</h4>
@@ -198,7 +228,7 @@ const FoodLookupPage = ({ onGoBack }) => {
 
             <div className="flex-grow overflow-y-auto custom-scrollbar">
                 {isLoading || isInitialLoading ? (
-                     <div className="flex flex-col items-center justify-center h-full text-center">
+                    <div className="flex flex-col items-center justify-center h-full text-center">
                         <div className="animate-spin h-10 w-10 text-purple-400">
                             <Sparkles size={40} />
                         </div>
@@ -207,7 +237,7 @@ const FoodLookupPage = ({ onGoBack }) => {
                         </p>
                     </div>
                 ) : error ? (
-                     <div className="p-4 bg-red-800 bg-opacity-50 text-red-200 rounded-xl shadow-lg border border-red-700 text-center">
+                    <div className="p-4 bg-red-800 bg-opacity-50 text-red-200 rounded-xl shadow-lg border border-red-700 text-center">
                         <p className="font-bold">Error:</p>
                         <p>{error}</p>
                     </div>
@@ -217,15 +247,15 @@ const FoodLookupPage = ({ onGoBack }) => {
                             {foodData.foodName} ({foodData.servingSize})
                         </h3>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                            <NutrientCard icon={<Flame size={24} className="text-white"/>} label="Calories" value={foodData.calories} color="bg-red-500" />
-                            <NutrientCard icon={<Beef size={24} className="text-white"/>} label="Protein" value={foodData.protein} color="bg-blue-500" />
-                            <NutrientCard icon={<Wind size={24} className="text-white"/>} label="Carbs" value={foodData.carbohydrates} color="bg-yellow-500" />
-                            <NutrientCard icon={<Zap size={24} className="text-white"/>} label="Sugar" value={foodData.sugar} color="bg-pink-500" />
-                            <NutrientCard icon={<Droplet size={24} className="text-white"/>} label="Fat" value={foodData.fat} color="bg-orange-500" />
-                            <NutrientCard icon={<Wheat size={24} className="text-white"/>} label="Fiber" value={foodData.fiber} color="bg-green-500" />
+                            <NutrientCard icon={<Flame size={24} className="text-white" />} label="Calories" value={foodData.calories} color="bg-red-500" />
+                            <NutrientCard icon={<Beef size={24} className="text-white" />} label="Protein" value={foodData.protein} color="bg-blue-500" />
+                            <NutrientCard icon={<Wind size={24} className="text-white" />} label="Carbs" value={foodData.carbohydrates} color="bg-yellow-500" />
+                            <NutrientCard icon={<Zap size={24} className="text-white" />} label="Sugar" value={foodData.sugar} color="bg-pink-500" />
+                            <NutrientCard icon={<Droplet size={24} className="text-white" />} label="Fat" value={foodData.fat} color="bg-orange-500" />
+                            <NutrientCard icon={<Wheat size={24} className="text-white" />} label="Fiber" value={foodData.fiber} color="bg-green-500" />
                         </div>
                         <div className="text-center mt-4">
-                             <button
+                            <button
                                 onClick={() => { setFoodData(null); setQuery(''); }}
                                 className="bg-gray-600 text-white p-3 rounded-full shadow-lg hover:bg-gray-700 transition-all duration-300 transform hover:scale-105 active:scale-95"
                             >

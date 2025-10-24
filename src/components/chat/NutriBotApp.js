@@ -10,6 +10,8 @@ import {
     orderBy,
     serverTimestamp,
     deleteDoc,
+    updateDoc,
+    increment,
     getDocs
 } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
@@ -81,7 +83,7 @@ const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteC
                     ))}
                 </ul>
             </div>
-         
+
         </div>
     );
 };
@@ -320,15 +322,15 @@ function NutriBotApp({ isAuthenticated, userId }) {
             payload = { contents: apiChatHistory };
         }
 
-      
+
 
         try {
             const response = await retryWithExponentialBackoff(async () => {
-              const res = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                const res = await fetch("/.netlify/functions/generateContent", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!res.ok) {
                     const errorBody = await res.json();
                     throw new Error(`API error: ${res.status} ${res.statusText} - ${JSON.stringify(errorBody)}`);
@@ -339,7 +341,19 @@ function NutriBotApp({ isAuthenticated, userId }) {
             if (response.candidates && response.candidates.length > 0 &&
                 response.candidates[0].content && response.candidates[0].content.parts &&
                 response.candidates[0].content.parts.length > 0) {
-                return response.candidates[0].content.parts[0].text;
+
+                const text = response.candidates[0].content.parts[0].text;
+
+                // UPDATED: Track token usage if available in response
+                if (response.usageMetadata && response.usageMetadata.totalTokenCount > 0) {
+                    const additionalTokens = response.usageMetadata.totalTokenCount;
+                    const userDocRef = doc(db, `users/${userId}`);
+                    await updateDoc(userDocRef, {
+                        totalTokensUsed: increment(additionalTokens)
+                    });
+                }
+
+                return text;
             } else {
                 console.error("Unexpected API response structure:", response);
                 return "I'm sorry, I couldn't get a clear response. Please try again.";
@@ -495,7 +509,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
                 {/* Overlay for mobile when history is open */}
                 {isHistoryVisible && (
-                    <div 
+                    <div
                         className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
                         onClick={() => setIsHistoryVisible(false)}
                     />
@@ -503,7 +517,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
                 <div className="flex-grow flex flex-col overflow-y-auto scrollbar-thin scrollbar-thumb-purple-700 scrollbar-track-gray-800">
                     <div className="p-2 md:p-1 border-b border-purple-700/50 flex items-center justify-between">
-                        
+
                         <div className="flex flex-wrap items-center space-x-2 md:space-x-4">
                             {userId && (
                                 <span className="hidden md:inline text-purple-300 text-xs px-2 py-1 bg-gray-700 rounded-full">

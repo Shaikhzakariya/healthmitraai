@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, BookOpen, Search, Sparkles, HelpCircle } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
 import { renderBotMessage } from '../../../utils/messageRenderer';
+import {
+    doc,
+    updateDoc,
+    increment
+} from 'firebase/firestore';
+import AppContext from '../../../contexts/AppContext';
 
 const MythBuster = ({ onGoBack }) => {
+    const { db, userId, isAuthenticated } = useContext(AppContext);
     const [myth, setMyth] = useState('');
     const [result, setResult] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -27,19 +34,33 @@ Act as a science communicator and nutrition expert. Provide a clear, concise, an
 
             const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
             const payload = { contents: chatHistory };
-      
+
             const response = await retryWithExponentialBackoff(async () => {
-          const res = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                const res = await fetch("/.netlify/functions/generateContent", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!res.ok) throw new Error(`API error: ${res.status}`);
                 return res.json();
             });
 
             if (response.candidates && response.candidates.length > 0) {
                 const text = response.candidates[0].content.parts[0].text;
+
+                // UPDATED: Track token usage if available in response
+                if (response.usageMetadata && db && userId) {
+                    const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                    const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                    const additionalTokens = promptTokens + completionTokens;
+                    if (additionalTokens > 0) {
+                        const userDocRef = doc(db, `users/${userId}`);
+                        await updateDoc(userDocRef, {
+                            totalTokensUsed: increment(additionalTokens)
+                        }).catch(console.error);
+                    }
+                }
+
                 setResult(text);
             } else {
                 throw new Error("Failed to get a response from the API.");
@@ -89,11 +110,11 @@ Act as a science communicator and nutrition expert. Provide a clear, concise, an
                                     <Search size={20} />
                                 </button>
                             </div>
-                             <div className="text-gray-400 text-sm">Or investigate one of these:</div>
+                            <div className="text-gray-400 text-sm">Or investigate one of these:</div>
                             <div className="space-y-3 w-full">
                                 {exampleMyths.map(ex => (
                                     <button key={ex} onClick={() => handleBustMyth(ex)} className="w-full text-left bg-gray-700/80 text-gray-200 p-3 rounded-lg hover:bg-gray-600 transition-colors shadow-md flex items-center space-x-3">
-                                        <HelpCircle className="text-purple-400 flex-shrink-0" size={20}/>
+                                        <HelpCircle className="text-purple-400 flex-shrink-0" size={20} />
                                         <span>{ex}</span>
                                     </button>
                                 ))}

@@ -1,8 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, ShoppingCart, Sparkles, ClipboardList } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
+import {
+    doc,
+    updateDoc,
+    increment
+} from 'firebase/firestore';
+import AppContext from '../../../contexts/AppContext';
 
 const SmartGroceryList = ({ onGoBack }) => {
+    const { db, userId, isAuthenticated } = useContext(AppContext);
     const [planRequest, setPlanRequest] = useState('');
     const [generatedPlan, setGeneratedPlan] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -66,7 +73,7 @@ const SmartGroceryList = ({ onGoBack }) => {
             }`;
 
             const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
-            
+
             const responseSchema = {
                 type: "OBJECT",
                 properties: {
@@ -122,19 +129,33 @@ const SmartGroceryList = ({ onGoBack }) => {
                 }
             };
 
-                
+
             const response = await retryWithExponentialBackoff(async () => {
-              const res = await fetch("/.netlify/functions/generateContent", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-            });
+                const res = await fetch("/.netlify/functions/generateContent", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                });
                 if (!res.ok) throw new Error(`API error: ${res.status}`);
                 return res.json();
             });
 
             if (response.candidates && response.candidates.length > 0) {
                 const jsonText = response.candidates[0].content.parts[0].text;
+
+                // UPDATED: Track token usage if available in response
+                if (response.usageMetadata && db && userId) {
+                    const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                    const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                    const additionalTokens = promptTokens + completionTokens;
+                    if (additionalTokens > 0) {
+                        const userDocRef = doc(db, `users/${userId}`);
+                        await updateDoc(userDocRef, {
+                            totalTokensUsed: increment(additionalTokens)
+                        }).catch(console.error);
+                    }
+                }
+
                 const parsedJson = JSON.parse(jsonText);
                 setGeneratedPlan(parsedJson);
             } else {
@@ -189,7 +210,7 @@ const SmartGroceryList = ({ onGoBack }) => {
                             <div className="space-y-3 w-full">
                                 {exampleRequests.map(req => (
                                     <button key={req} onClick={() => setPlanRequest(req)} className="w-full text-left bg-gray-700/80 text-gray-200 p-3 rounded-lg hover:bg-gray-600 transition-colors shadow-md flex items-center space-x-3">
-                                        <ClipboardList className="text-green-400 flex-shrink-0" size={20}/>
+                                        <ClipboardList className="text-green-400 flex-shrink-0" size={20} />
                                         <span>{req}</span>
                                     </button>
                                 ))}

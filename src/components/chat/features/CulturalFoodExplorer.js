@@ -1,9 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { ChevronLeft, Globe, Search, Sparkles, HelpCircle, RefreshCw, Wand2 } from 'lucide-react';
 import { retryWithExponentialBackoff } from '../../../utils/apiUtils';
 import { renderBotMessage } from '../../../utils/messageRenderer';
-
+import {
+    doc,
+    setDoc,
+    getDoc,
+    collection,
+    addDoc,
+    onSnapshot,
+    query,
+    orderBy,
+    serverTimestamp,
+    deleteDoc,
+    updateDoc,
+    increment,
+    getDocs
+} from 'firebase/firestore';
+import AppCont from '../../../contexts/AppContext';
 const CulturalFoodExplorer = ({ onGoBack }) => {
+  const { db, userId, isAuthenticated } = useContext(AppCont);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
@@ -65,7 +81,10 @@ Keep it practical, simple, and concise.`;
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
           });
-          if (!res.ok) throw new Error(`API error: ${res.status}`);
+          if (!res.ok) {
+            const errorBody = await res.json().catch(() => ({}));
+            throw new Error(`API error: ${res.status} - ${JSON.stringify(errorBody)}`);
+          }
           return res.json();
         }),
         30000 // 30-second timeout
@@ -73,13 +92,26 @@ Keep it practical, simple, and concise.`;
 
       const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || null;
 
+      // UPDATED: Track token usage if available in response
+      if (response.usageMetadata && db && userId) {
+        const promptTokens = response.usageMetadata.promptTokenCount || 0;
+        const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+        const additionalTokens = promptTokens + completionTokens;
+        if (additionalTokens > 0) {
+          const userDocRef = doc(db, `users/${userId}`);
+          await updateDoc(userDocRef, {
+            totalTokensUsed: increment(additionalTokens)
+          }).catch(console.error);
+        }
+      }
+
       if (!text || text.trim().length === 0) throw new Error('No valid response received.');
-      
+
       setResult(text);
       // Check if truncation is needed
       if (text.length > 1500) { // Using a character count for truncation
-          setIsTruncated(true);
-          setIsExpanded(false);
+        setIsTruncated(true);
+        setIsExpanded(false);
       }
 
     } catch (err) {
@@ -168,16 +200,15 @@ Keep it practical, simple, and concise.`;
           <div className="animate-fade-in w-full text-left p-4 sm:p-6 bg-gray-800/60 rounded-xl shadow-lg border border-indigo-600/50">
             {/* CHANGED: Switched to a more responsive gradient-fade truncation */}
             <div
-              className={`relative transition-all duration-300 ${
-                isTruncated && !isExpanded ? 'max-h-96 overflow-hidden' : ''
-              }`}
+              className={`relative transition-all duration-300 ${isTruncated && !isExpanded ? 'max-h-96 overflow-hidden' : ''
+                }`}
             >
               <div className="prose prose-invert max-w-none bot-prose">
                 {renderBotMessage(result)}
               </div>
               {/* This gradient fades the text out at the bottom */}
               {isTruncated && !isExpanded && (
-                 <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-gray-800 to-transparent pointer-events-none" />
+                <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-gray-800 to-transparent pointer-events-none" />
               )}
             </div>
 

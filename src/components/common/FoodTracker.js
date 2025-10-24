@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc, increment } from 'firebase/firestore';
 import { Loader2, Candy, Plus, Edit, Trash2, X, Utensils, Zap, BarChart, BookText, Calendar, Clock, Flame, BrainCircuit, Pizza, Wheat, Drumstick } from 'lucide-react';
 import { ResponsiveContainer, BarChart as RechartsBarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 
@@ -268,16 +268,33 @@ const FoodTracker = ({ showCustomModal }) => {
             const response = await fetch("/.netlify/functions/generateContent", { // Replace with your actual API endpoint
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
             });
-            if (!response.ok) throw new Error(`API error: ${response.status}`);
+            if (!response.ok) {
+                const errorBody = await response.json().catch(() => ({}));
+                throw new Error(`API error: ${response.status} - ${JSON.stringify(errorBody)}`);
+            }
 
             const result = await response.json();
             const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+            // UPDATED: Track token usage if available in response
+            if (result.usageMetadata && db && userId) {
+                const promptTokens = result.usageMetadata.promptTokenCount || 0;
+                const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    const userDocRef = doc(db, `users/${userId}`);
+                    await updateDoc(userDocRef, {
+                        totalTokensUsed: increment(additionalTokens)
+                    }).catch(console.error);
+                }
+            }
+
             if (!jsonString) throw new Error("Empty response from AI.");
 
             const parsedData = JSON.parse(jsonString);
             setEditingEntry(parsedData);
             setIsModalOpen(true);
-            setAiQuery('');
+            setAiQuery(''); 
         } catch (err) {
             console.error("AI Quick Add Error:", err);
             showCustomModal(`AI analysis failed: ${err.message}. Please try manual entry.`);
