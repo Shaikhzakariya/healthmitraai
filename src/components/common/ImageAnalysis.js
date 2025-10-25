@@ -342,7 +342,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 )}
 
                 {analysisResult && (
-                    <div className="mt-8 bg-white p-8 rounded-2xl shadow-lg border border-gray-200 space-y-6 animate-fade-in">
+                    <div className="mt-8 bg-white p-2 rounded-2xl shadow-lg border border-gray-200 space-y-6 animate-fade-in">
                         <h3 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
                             <Utensils className="w-6 h-6 text-blue-600" />
                             Analysis Results

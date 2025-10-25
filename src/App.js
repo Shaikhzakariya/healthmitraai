@@ -350,7 +350,7 @@ const App = () => {
           </div>
         </header>
 
-        <main className="flex-grow container mx-auto px-4 sm:px-6 py-6 transition-all duration-300">{renderPage()}</main>
+        <main className="flex-grow container mx-auto  sm:px-6  transition-all duration-300">{renderPage()}</main>
 
         {showModal && (
           <CustomModal content={modalContent} onConfirm={modalAction} onCancel={closeCustomModal} />
