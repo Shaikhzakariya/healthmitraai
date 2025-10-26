@@ -287,7 +287,8 @@ const App = () => {
       <div className="min-h-screen flex flex-col font-inter bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800">
         {/* Side Drawer */}
         <div className={`fixed inset-0 z-50 flex transition-all duration-500 ${isDrawerOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-full pointer-events-none"}`}>
-          <aside className="relative w-72 max-w-[85vw] backdrop-blur-xl bg-white/70 dark:bg-gray-800/80 shadow-2xl border-r border-white/30 rounded-r-3xl flex flex-col overflow-hidden">
+          <aside className="relative w-72 max-w-[85vw] bg-white dark:bg-gray-900 shadow-2xl border-r border-gray-200 dark:border-gray-700 rounded-r-3xl flex flex-col overflow-hidden">
+
             <div className="flex items-center justify-between p-4 border-b border-white/30">
               <h2 className={`text-2xl font-bold mr-2 ${getThemeTextClass(themeColor)}`}>Menu</h2>
               <div className="flex items-center gap-3">
