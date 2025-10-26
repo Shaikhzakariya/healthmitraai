@@ -17,6 +17,7 @@ import {
 import AppContext from '../../contexts/AppContext';
 import ChatPage from './ChatPage';
 import ProfileModal from '../common/ProfileModal';
+import ConfirmationModal from '../common/ConfirmationModal'; // <-- 1. IMPORT
 import HomePage from '../pages/HomePage';
 import FeaturesPage from '../pages/FeaturesPage';
 import { retryWithExponentialBackoff } from '../../utils/apiUtils';
@@ -24,8 +25,9 @@ import { pcmToWav, base64ToArrayBuffer } from '../../utils/audioUtils';
 import { allSuggestions, isSpeechRecognitionSupported, SpeechRecognition } from '../../constants/suggestions';
 import { Home, Zap, ChefHat, Plus, Trash2, MessageSquare, Loader2, Search } from 'lucide-react';
 
-// ChatHistory Sidebar Component (now toggleable with search)
-const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteChat, isLoading, onToggleHistory, searchQuery, setSearchQuery }) => {
+// --- MODIFIED ChatHistory Component ---
+// Added 'onDeleteRequest' prop
+const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteRequest, isLoading, onToggleHistory, searchQuery, setSearchQuery }) => {
     const filteredHistory = history.filter(chat =>
         (chat.title || 'Untitled Chat').toLowerCase().includes(searchQuery.toLowerCase())
     );
@@ -72,7 +74,8 @@ const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteC
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    onDeleteChat(chat.id);
+                                    // --- MODIFICATION: Call onDeleteRequest to open modal ---
+                                    onDeleteRequest(chat.id);
                                 }}
                                 className="ml-1 p-1 text-grey-800 text-grey-500 opacity-100 group-hover:opacity-50 transition-opacity"
                                 title="Delete Chat"
@@ -103,7 +106,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const [imagePreview, setImagePreview] = useState(null);
     const [activeChatFeature, setActiveChatFeature] = useState('chat');
 
-    // New state for chat history and toggle
     const [chatHistory, setChatHistory] = useState([]);
     const [activeChatId, setActiveChatId] = useState(null);
     const [isHistoryLoading, setIsHistoryLoading] = useState(true);
@@ -111,11 +113,23 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const [searchQuery, setSearchQuery] = useState('');
     const messagesListenerUnsubscribe = useRef(null);
 
+    // --- 2. ADD MODAL STATE ---
+    const [modalConfig, setModalConfig] = useState({
+        isOpen: false,
+        title: '',
+        message: '',
+        onConfirm: () => {},
+        confirmText: 'OK',
+        showCancelButton: false,
+    });
+    // State to hold the chat ID temporarily while confirm modal is open
+    const [chatToDelete, setChatToDelete] = useState(null);
+
     const messagesEndRef = useRef(null);
     const audioRef = useRef(null);
     const speechRecognitionRef = useRef(null);
 
-    // Set up Speech Recognition
+    // ... (useEffect hooks remain unchanged) ...
     useEffect(() => {
         if (isSpeechRecognitionSupported) {
             speechRecognitionRef.current = new SpeechRecognition();
@@ -140,12 +154,10 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     }, []);
 
-    // Scroll to the bottom of the chat when new messages arrive
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
-    // Handle audio events
     useEffect(() => {
         if (audioRef.current) {
             const audio = audioRef.current;
@@ -153,7 +165,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     }, [isPlaying]);
 
-    // Fetch user profile from Firestore
     useEffect(() => {
         if (!db || !userId || !isAuthenticated) return;
         const fetchProfile = async () => {
@@ -174,7 +185,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
         fetchProfile();
     }, [db, userId, isAuthenticated]);
 
-    // Fetch chat history from Firestore
     useEffect(() => {
         if (!db || !userId) return;
 
@@ -194,7 +204,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
         return () => unsubscribe();
     }, [db, userId]);
 
-    // Listen for messages of the active chat
     useEffect(() => {
         if (messagesListenerUnsubscribe.current) {
             messagesListenerUnsubscribe.current();
@@ -219,7 +228,9 @@ function NutriBotApp({ isAuthenticated, userId }) {
         };
     }, [db, userId, activeChatId]);
 
+
     const saveUserProfile = async (profile) => {
+        // ... (function unchanged)
         if (!db || !userId || !isAuthenticated) return;
 
         const docRef = doc(db, `users/${userId}/profile/info`);
@@ -227,12 +238,14 @@ function NutriBotApp({ isAuthenticated, userId }) {
             await setDoc(docRef, profile, { merge: true });
             setUserProfile(profile);
             setShowProfileModal(false);
-        } catch (error) {
+        } catch (error)
+        {
             console.error("Error saving user profile:", error);
         }
     };
 
     const handleImageUpload = (e) => {
+        // ... (function unchanged)
         const file = e.target.files[0];
         if (file) {
             const reader = new FileReader();
@@ -246,12 +259,14 @@ function NutriBotApp({ isAuthenticated, userId }) {
     };
 
     const clearImageUpload = () => {
+        // ... (function unchanged)
         setImageUpload(null);
         setImagePreview(null);
         setInput('');
     };
 
     const handleNewChat = () => {
+        // ... (function unchanged)
         setActiveChatId(null);
         setMessages([]);
         if (messagesListenerUnsubscribe.current) {
@@ -259,17 +274,19 @@ function NutriBotApp({ isAuthenticated, userId }) {
             messagesListenerUnsubscribe.current = null;
         }
         setCurrentPage('chat');
-        setIsHistoryVisible(false); // Close history after new chat
+        setIsHistoryVisible(false);
     };
 
     const handleSelectChat = (chatId) => {
+        // ... (function unchanged)
         setActiveChatId(chatId);
         setCurrentPage('chat');
-        setIsHistoryVisible(false); // Close history after selection
+        setIsHistoryVisible(false);
     };
 
-    const handleDeleteChat = async (chatId) => {
-        if (!db || !userId) return;
+    // --- 3. NEW: This is the actual deletion logic ---
+    const deleteChatLogic = async (chatId) => {
+        if (!db || !userId || !chatId) return;
 
         try {
             const messagesCollectionRef = collection(db, `users/${userId}/chats/${chatId}/messages`);
@@ -288,7 +305,31 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     };
 
+    // --- 4. NEW: This function opens the delete confirmation modal ---
+    const handleDeleteChatRequest = (chatId) => {
+        setChatToDelete(chatId); // Store the ID
+        setModalConfig({
+            isOpen: true,
+            title: 'Delete Chat',
+            message: 'Are you sure you want to permanently delete this chat and all its messages?',
+            onConfirm: () => handleDeleteConfirm(),
+            confirmText: 'Delete',
+            showCancelButton: true,
+        });
+    };
+
+    // --- 5. NEW: This function is called when the user confirms deletion ---
+    const handleDeleteConfirm = () => {
+        if (chatToDelete) {
+            deleteChatLogic(chatToDelete);
+        }
+        // Close modal and clear temp ID
+        setModalConfig({ ...modalConfig, isOpen: false });
+        setChatToDelete(null);
+    };
+
     const getBotResponse = async (chatHistory, imageData) => {
+        // ... (function unchanged)
         const apiChatHistory = chatHistory.map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'model',
             parts: [{ text: msg.text }]
@@ -322,8 +363,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
             payload = { contents: apiChatHistory };
         }
 
-
-
         try {
             const response = await retryWithExponentialBackoff(async () => {
                 const res = await fetch("/.netlify/functions/generateContent", {
@@ -344,7 +383,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
                 const text = response.candidates[0].content.parts[0].text;
 
-                // UPDATED: Track token usage if available in response
                 if (response.usageMetadata && response.usageMetadata.totalTokenCount > 0) {
                     const additionalTokens = response.usageMetadata.totalTokenCount;
                     const userDocRef = doc(db, `users/${userId}`);
@@ -360,7 +398,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
             }
         } catch (error) {
             console.error("Error fetching from Gemini API:", error);
-            return "Oops! Something went wrong while trying to get a response. Please check your internet connection or try again later.";
+            return "Oops! Something wrong while trying to get a response. Please check your internet connection or try again later.";
         }
     };
 
@@ -369,6 +407,26 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     const handleSendMessage = async (message = input) => {
         if ((message.trim() === '' && !imageUpload) || !isAuthenticated || !db || !userId) return;
+
+        // --- 6. MODIFIED: Message limit check ---
+        if (activeChatId) {
+            const userMessageCount = messages.filter(msg => msg.sender === 'user').length;
+            const MESSAGE_LIMIT = 10;
+
+            if (userMessageCount >= MESSAGE_LIMIT) {
+                // Instead of alert, open the modal
+                setModalConfig({
+                    isOpen: true,
+                    title: 'Message Limit Reached',
+                    message: 'You have reached the 10-message limit for this chat. Please start a new chat to continue.',
+                    onConfirm: () => setModalConfig({ ...modalConfig, isOpen: false }),
+                    confirmText: 'OK',
+                    showCancelButton: false,
+                });
+                return; // Stop the function
+            }
+        }
+        // --- End of modification ---
 
         if (audioRef.current) {
             audioRef.current.pause();
@@ -431,12 +489,14 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     const toggleSpeechRecognition = () => { /* This function remains the same */ };
     const handleKeyPress = (e) => {
+        // ... (function unchanged)
         if (e.key === 'Enter' && !isLoading) {
             handleSendMessage();
         }
     };
 
     const renderPage = () => {
+        // ... (function unchanged)
         if (!isAuthenticated) {
             return (
                 <div className="flex flex-col items-center justify-center h-full text-gray-400">
@@ -482,7 +542,19 @@ function NutriBotApp({ isAuthenticated, userId }) {
     return (
         <div className=" bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 flex justify-center p-1 md:p-1 font-inter text-white">
             <div className="relative w-full max-w-6xl h-[90vh] md:h-[92vh] bg-gray-800 bg-opacity-70 backdrop-filter backdrop-blur-lg  shadow-2xl overflow-hidden border border-purple-700/50 flex flex-col md:flex-row">
+                
+                {/* --- RENDER THE MODALS --- */}
                 {showProfileModal && <ProfileModal onSubmit={saveUserProfile} onClose={() => setShowProfileModal(false)} userProfile={userProfile} />}
+                
+                <ConfirmationModal
+                    isOpen={modalConfig.isOpen}
+                    onClose={() => setModalConfig({ ...modalConfig, isOpen: false })}
+                    onConfirm={modalConfig.onConfirm}
+                    title={modalConfig.title}
+                    message={modalConfig.message}
+                    confirmText={modalConfig.confirmText}
+                    showCancelButton={modalConfig.showCancelButton}
+                />
 
                 <div className="absolute inset-0  pointer-events-none border-4 border-transparent animate-pulse-slow"
                     style={{
@@ -499,7 +571,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                         activeChatId={activeChatId}
                         onNewChat={handleNewChat}
                         onSelectChat={handleSelectChat}
-                        onDeleteChat={handleDeleteChat}
+                        onDeleteRequest={handleDeleteChatRequest} // <-- Pass the new request handler
                         isLoading={isHistoryLoading}
                         onToggleHistory={() => setIsHistoryVisible(false)}
                         searchQuery={searchQuery}
@@ -507,7 +579,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                     />
                 )}
 
-                {/* Overlay for mobile when history is open */}
+                {/* ... (rest of the component remains unchanged) ... */}
                 {isHistoryVisible && (
                     <div
                         className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
@@ -516,7 +588,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 )}
 
                 <div className="flex-grow flex flex-col overflow-y-auto scrollbar-thin scrollbar-thumb-purple-700 scrollbar-track-gray-800">
-                    <div className="p-2 md:p-1 border-b border-purple-700/50 flex items-center justify-between">
+                    <div className="p-2 md:p-1 border-b border-purple-700/50 flex items-center justify-center">
 
                         <div className="flex flex-wrap items-center space-x-2 md:space-x-4">
                             {userId && (
@@ -524,9 +596,9 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                     ID: {userId}
                                 </span>
                             )}
-                            <button
+                            <button 
                                 onClick={() => setCurrentPage('home')}
-                                className="text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
+                                className="float-left text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
                                 title="Home"
                             >
                                 <Home className="w-4 h-4 md:w-5 h-5 text-gray-300" />
