@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useContext } from "react";
-import { collection, query, onSnapshot } from "firebase/firestore";
+import { collection, query, onSnapshot, where } from "firebase/firestore";
 import {
   ResponsiveContainer,
   LineChart,
@@ -25,34 +25,31 @@ import {
   Activity,
   BarChart2,
   AlertTriangle,
-  // --- ADDED ICONS ---
   Brain,
   Sparkles,
   ShieldCheck,
   MessageCircle,
+  Camera // --- ADDED --- Icon for image-logged food
 } from "lucide-react";
 
 // In a real multi-file app, this context would be in its own file (e.g., contexts/AppContext.js)
-// For this single-file component, we define it here.
-// A parent component will need to provide this context with 'db', 'userId', and 'isAuthenticated' values.
 import AppContext from '../../contexts/AppContext'; 
 // const AppContext = React.createContext();
 
-// --- Helper Components (kept within the file as per the new design) ---
+// --- Helper Components ---
 
-const StatCard = ({ title, value, unit, icon, color }) => {
+const StatCard = ({ title, value, unit, icon, color, subtitle }) => {
   const colorVariants = {
     blue: "from-blue-500 to-blue-400",
     orange: "from-orange-500 to-orange-400",
     red: "from-red-500 to-red-400",
     purple: "from-purple-500 to-purple-400",
-    // --- ADDED ---
     green: "from-emerald-500 to-emerald-400",
     teal: "from-teal-500 to-teal-400",
   };
 
   return (
-    <div className="bg-white/70 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-white/20 transform hover:scale-105 transition-transform duration-300">
+    <div className="bg-white/70 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-white/20 transform hover:scale-105 transition-transform duration-300 flex flex-col justify-between min-h-[160px]">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-gray-500 font-medium">{title}</p>
@@ -64,11 +61,17 @@ const StatCard = ({ title, value, unit, icon, color }) => {
           </p>
         </div>
         <div
-          className={`w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br ${colorVariants[color]}`}
+          className={`w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br ${colorVariants[color]} shadow-lg`}
         >
           {icon}
         </div>
       </div>
+      {/* --- MODIFIED --- Added subtitle prop for extra context */}
+      {subtitle && (
+         <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+           {subtitle}
+         </p>
+      )}
     </div>
   );
 };
@@ -89,11 +92,7 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
-// --- Additional small UI components added for AI + Health Score display ---
-// These keep the file organized while staying in one file as you requested.
-
 const HealthScoreBadge = ({ score }) => {
-  // color by range
   let bg = "bg-green-100 text-emerald-800";
   if (score < 80 && score >= 60) bg = "bg-yellow-100 text-yellow-800";
   if (score < 60) bg = "bg-red-100 text-red-700";
@@ -119,15 +118,12 @@ const AIInsightRow = ({ title, value }) => (
 // --- Main Dashboard Component ---
 
 const Dashboard = () => {
-  // Consume the context provided by a parent component.
   const contextValue = useContext(AppContext);
 
-  // State management
   const [allEntries, setAllEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeChart, setActiveChart] = useState("glucose");
 
-  // Default date range (last 7 days)
   const today = new Date();
   const lastWeek = new Date(today);
   lastWeek.setDate(today.getDate() - 7);
@@ -139,7 +135,6 @@ const Dashboard = () => {
 
   // useEffect for fetching data from Firestore
   useEffect(() => {
-    // Guard clause: Do not fetch if Firebase is not ready or user is not authenticated
     if (
       !contextValue ||
       !contextValue.db ||
@@ -160,11 +155,22 @@ const Dashboard = () => {
       glucose: `users/${userId}/glucoseReadings`,
       food: `users/${userId}/foodEntries`,
       exercise: `users/${userId}/exerciseEntries`,
+      // --- ADDED --- Path for image analysis history
+      imageHistory: `users/${userId}/imageAnalysisHistory`,
     };
 
     const unsubs = Object.keys(paths).map((type) => {
       try {
-        const q = query(collection(db, paths[type]));
+        let q;
+        // --- MODIFIED --- Removed 'where' filter to fetch ALL image entries
+        if (type === 'imageHistory') {
+            q = query(
+                collection(db, paths[type])
+            );
+        } else {
+            q = query(collection(db, paths[type]));
+        }
+
         return onSnapshot(
           q,
           (snapshot) => {
@@ -174,6 +180,7 @@ const Dashboard = () => {
               type,
             }));
             setAllEntries((prev) => {
+              // Replace entries of the same type to avoid duplicates
               const otherEntries = prev.filter((entry) => entry.type !== type);
               return [...otherEntries, ...entries];
             });
@@ -184,15 +191,16 @@ const Dashboard = () => {
         );
       } catch (error) {
         console.error(`Failed to create listener for ${type}:`, error);
-        return () => {}; // Return an empty function for cleanup
+        return () => {}; 
       }
     });
-
-    setLoading(false); // Set loading to false after listeners are attached
+    
+    // Set loading to false once all listeners are attached (initial fetch may still be happening)
+    setLoading(false); 
 
     // Cleanup listeners on component unmount
     return () => unsubs.forEach((unsub) => unsub && unsub());
-  }, [contextValue]);
+  }, [contextValue]); // Dependency on contextValue ensures re-fetch if db/userId changes
 
   // Memoized data processing for performance
   const processedData = useMemo(() => {
@@ -200,10 +208,13 @@ const Dashboard = () => {
       return {
         latestGlucose: null,
         todayCarbs: 0,
+        todayManualCarbs: 0,
+        todayImageCarbs: 0,
         todayCalories: 0,
+        todayManualCalories: 0,
+        todayImageCalories: 0,
         todayExercise: 0,
         chartData: [],
-        // --- ADDED ---
         healthScore: 100,
         healthScoreByDate: [],
       };
@@ -217,18 +228,44 @@ const Dashboard = () => {
     const latestGlucose =
       glucoseReadings.length > 0 ? glucoseReadings[0].value : null;
 
-    // Calculate today's stats
+    // --- MODIFIED --- Calculate today's stats from COMBINED sources
+    
+    // 1. Manual Food Entries
     const todaysFood = allEntries.filter(
       (e) => e.type === "food" && e.date === todayStr
     );
-    const todayCarbs = todaysFood.reduce(
+    const todayManualCarbs = todaysFood.reduce(
       (sum, item) => sum + (parseFloat(item.carbohydrates) || 0),
       0
     );
-    const todayCalories = todaysFood.reduce(
+    const todayManualCalories = todaysFood.reduce(
       (sum, item) => sum + (parseFloat(item.calories) || 0),
       0
     );
+
+    // 2. Image Analysis Entries (flagged for goals)
+    // --- MODIFIED --- Removed 'e.goal_selected === true' to include all image entries
+    const todaysImageFood = allEntries.filter(
+        (e) => e.type === "imageHistory" && e.timestamp?.startsWith(todayStr)
+    );
+    
+    const todayImageCarbs = todaysImageFood.reduce(
+      (totalSum, entry) => 
+        totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_carbs || 0), 0) || 0),
+      0
+    );
+
+    const todayImageCalories = todaysImageFood.reduce(
+      (totalSum, entry) => 
+        totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item.calculated_calories || 0), 0) || 0),
+      0
+    );
+
+    // 3. Combined Totals
+    const todayCarbs = todayManualCarbs + todayImageCarbs;
+    const todayCalories = todayManualCalories + todayImageCalories;
+
+    // 4. Exercise
     const todayExercise = allEntries
       .filter((e) => e.type === "exercise" && e.date === todayStr)
       .reduce((sum, item) => sum + (parseFloat(item.duration) || 0), 0);
@@ -236,15 +273,23 @@ const Dashboard = () => {
     // Process data for charts based on selected date range
     const startDate = new Date(dateRange.start);
     const endDate = new Date(dateRange.end);
-    endDate.setHours(23, 59, 59, 999); // Ensure end date includes the entire day
+    endDate.setHours(23, 59, 59, 999); 
 
     // daily aggregation object
     const dailyData = {};
+    
+    // --- MODIFIED --- Iterate all entries to populate dailyData for charts
     allEntries.forEach((entry) => {
-      if (entry.date) {
-        const entryDate = new Date(entry.date);
+      // Determine the date string (food/exercise have `date`, imageHistory has `timestamp`)
+      let dateStr = entry.date;
+      if (entry.type === 'imageHistory' && entry.timestamp) {
+          dateStr = entry.timestamp.split("T")[0];
+      }
+      
+      if (dateStr) {
+        const entryDate = new Date(dateStr);
+        // Ensure entry is within the selected date range
         if (entryDate >= startDate && entryDate <= endDate) {
-          const dateStr = entry.date;
           if (!dailyData[dateStr]) {
             dailyData[dateStr] = {
               glucoseSum: 0,
@@ -254,7 +299,8 @@ const Dashboard = () => {
               exercise: 0,
             };
           }
-          if (entry.type === "glucose") {
+          
+          if (entry.type === "glucose" && entry.value) {
             dailyData[dateStr].glucoseSum += parseFloat(entry.value) || 0;
             dailyData[dateStr].glucoseCount++;
           }
@@ -265,17 +311,24 @@ const Dashboard = () => {
           if (entry.type === "exercise") {
             dailyData[dateStr].exercise += parseFloat(entry.duration) || 0;
           }
+          // --- MODIFIED --- Removed 'entry.goal_selected === true' to include all image entries
+          if (entry.type === "imageHistory" && entry.foodItems) {
+            entry.foodItems.forEach(item => {
+                dailyData[dateStr].carbs += item.calculated_carbs || 0;
+                dailyData[dateStr].calories += item.calculated_calories || 0;
+            });
+          }
         }
       }
     });
 
-    // Create chart data (existing)
+    // Create chart data
     const chartData = Object.keys(dailyData)
       .map((date) => ({
         date: new Date(date).toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",
-          timeZone: "UTC",
+          timeZone: "UTC", // Use UTC to prevent off-by-one day issues
         }),
         fullDate: date,
         glucose:
@@ -292,29 +345,20 @@ const Dashboard = () => {
       }))
       .sort((a, b) => new Date(a.fullDate) - new Date(b.fullDate));
 
-    // --- ADDED: Health Score calculation per day + aggregated score ---
-    // Heuristic: start at 100, penalize for high calories, high carbs, out-of-range glucose, low exercise.
-    // This is a simple heuristic and not medical advice.
+    // Health Score calculation (now uses combined data)
     const healthScoreByDate = Object.keys(dailyData)
       .map((date) => {
         let score = 100;
         const day = dailyData[date];
+        const avgGlucose = (day.glucoseCount > 0) ? (day.glucoseSum / day.glucoseCount) : null;
 
-        // Calories penalty
         if (day.calories > 2500) score -= 20;
         else if (day.calories > 2000) score -= 10;
-
-        // Carbs penalty
         if (day.carbs > 300) score -= 15;
         else if (day.carbs > 200) score -= 7;
-
-        // Exercise bonus/penalty
         if (day.exercise >= 60) score += 5;
         else if (day.exercise < 15) score -= 10;
-
-        // Glucose penalty if average is outside healthy range (70-140 mg/dL typical consumer target; adjust as needed)
-        const avgGlucose =
-          day.glucose !== null && day.glucose !== undefined ? day.glucose : null;
+        
         if (avgGlucose !== null) {
           if (avgGlucose < 70 || avgGlucose > 180) score -= 25;
           else if (avgGlucose > 140) score -= 8;
@@ -335,35 +379,25 @@ const Dashboard = () => {
       })
       .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    // Average recent score (last day or average of provided range)
+    // Average recent score
     const recentScore =
       healthScoreByDate.length > 0
         ? Math.round(
             healthScoreByDate.reduce((s, d) => s + d.score, 0) /
               healthScoreByDate.length
           )
-        : // fallback heuristic using today's quick values if no historic data
-          (() => {
-            let quickScore = 100;
-            if (todayCalories > 2500) quickScore -= 20;
-            else if (todayCalories > 2000) quickScore -= 10;
-            if (todayCarbs > 300) quickScore -= 15;
-            else if (todayCarbs > 200) quickScore -= 7;
-            if (todayExercise < 30) quickScore -= 10;
-            if (latestGlucose && (latestGlucose < 70 || latestGlucose > 180))
-              quickScore -= 25;
-            if (quickScore > 100) quickScore = 100;
-            if (quickScore < 0) quickScore = 0;
-            return Math.round(quickScore);
-          })();
+        : 100; // Default to 100 if no data
 
     return {
       latestGlucose,
       todayCarbs,
+      todayManualCarbs, // --- ADDED --- expose breakdown
+      todayImageCarbs, // --- ADDED --- expose breakdown
       todayCalories,
+      todayManualCalories, // --- ADDED --- expose breakdown
+      todayImageCalories, // --- ADDED --- expose breakdown
       todayExercise,
       chartData,
-      // --- ADDED ---
       healthScore: recentScore,
       healthScoreByDate,
     };
@@ -382,9 +416,7 @@ const Dashboard = () => {
     []
   );
 
-  // --- ADDED: AI-driven Suggestions (heuristic) ---
-  // These are lightweight local heuristics (not external AI calls) to keep privacy and avoid network dependence.
-  // If you later want to wire up to a real model or API (OpenAI, or an on-device model), these placeholders show where to plug it.
+  // AI-driven Suggestions (now use combined data)
   const aiSuggestions = useMemo(() => {
     const suggestions = [];
     const {
@@ -395,7 +427,6 @@ const Dashboard = () => {
       latestGlucose,
     } = processedData;
 
-    // High-level summary
     if (healthScore >= 85) {
       suggestions.push({
         title: "Great progress",
@@ -419,7 +450,6 @@ const Dashboard = () => {
       });
     }
 
-    // Specific rules
     if (todayCalories > 2500) {
       suggestions.push({
         title: "Calorie intake",
@@ -456,7 +486,6 @@ const Dashboard = () => {
       });
     }
 
-    // Personalized micro-goal (AI-style)
     const microGoal = (() => {
       if (todayExercise < 30) return "Try a 20-minute walk after dinner today.";
       if (todayCalories > 2500) return "Reduce one snack or swap for a lighter option.";
@@ -499,7 +528,6 @@ const Dashboard = () => {
       color: "#8b5cf6",
       icon: <Activity className="w-5 h-5 mr-2" />,
     },
-    // --- ADDED: healthScore mini-chart config ---
     healthScore: {
       name: "Health Score",
       unit: "/100",
@@ -510,29 +538,68 @@ const Dashboard = () => {
 
   // Function to render the active chart
   const renderChart = () => {
-    if (processedData.chartData.length === 0 && processedData.healthScoreByDate.length === 0) {
+    const dataKey = activeChart === "healthScore" ? "score" : activeChart;
+    const chartDataset = activeChart === "healthScore" ? processedData.healthScoreByDate : processedData.chartData;
+    const yAxisLabel = chartConfig[activeChart].unit;
+    const lineName = chartConfig[activeChart].name;
+    const lineColor = chartConfig[activeChart].color;
+    
+    if (chartDataset.length === 0) {
       return (
         <div className="text-center py-20 text-gray-500">
           No data available for the selected range.
         </div>
       );
     }
-    switch (activeChart) {
-      case "glucose":
+    
+    // Use Bar chart for carbs, calories, exercise
+    if (['carbs', 'calories', 'exercise'].includes(activeChart)) {
         return (
-          <LineChart data={processedData.chartData}>
+          <BarChart data={chartDataset}>
             <defs>
-              <linearGradient id="colorGlucose" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+              <linearGradient id={`color${activeChart}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor={lineColor} stopOpacity={0.8} />
+                <stop offset="95%" stopColor={lineColor} stopOpacity={0.2} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-            <XAxis dataKey="date" stroke="#9ca3af" />
+            <XAxis dataKey={activeChart === "healthScore" ? "shortDate" : "date"} stroke="#9ca3af" />
             <YAxis
               stroke="#9ca3af"
               label={{
-                value: "mg/dL",
+                value: yAxisLabel,
+                angle: -90,
+                position: "insideLeft",
+                fill: "#6b7280",
+              }}
+            />
+            <Tooltip content={<CustomTooltip />} />
+            <Legend />
+            <Bar
+              dataKey={dataKey}
+              fill={`url(#color${activeChart})`}
+              name={lineName}
+            />
+          </BarChart>
+        );
+    }
+
+    // Use Line chart for glucose and health score
+    return (
+        <LineChart data={chartDataset}>
+            <defs>
+              <linearGradient id={`color${activeChart}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor={lineColor} stopOpacity={0.8} />
+                <stop offset="95%" stopColor={lineColor} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+            <XAxis dataKey={activeChart === "healthScore" ? "shortDate" : "date"} stroke="#9ca3af" />
+            <YAxis
+              stroke="#9ca3af"
+              domain={activeChart === "healthScore" ? [0, 100] : 'auto'}
+              label={{
+                value: yAxisLabel,
                 angle: -90,
                 position: "insideLeft",
                 fill: "#6b7280",
@@ -542,147 +609,28 @@ const Dashboard = () => {
             <Legend />
             <Line
               type="monotone"
-              dataKey="glucose"
-              stroke="#3b82f6"
+              dataKey={dataKey}
+              stroke={lineColor}
               strokeWidth={2}
               dot={{ r: 4 }}
               activeDot={{ r: 8 }}
-              name="Avg. Glucose"
+              name={lineName}
             />
-            <Area
-              type="monotone"
-              dataKey="glucose"
-              stroke={false}
-              fill="url(#colorGlucose)"
-            />
-          </LineChart>
-        );
-      case "carbs":
-        return (
-          <BarChart data={processedData.chartData}>
-            <defs>
-              <linearGradient id="colorCarbs" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f97316" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#f97316" stopOpacity={0.2} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-            <XAxis dataKey="date" stroke="#9ca3af" />
-            <YAxis
-              stroke="#9ca3af"
-              label={{
-                value: "grams",
-                angle: -90,
-                position: "insideLeft",
-                fill: "#6b7280",
-              }}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend />
-            <Bar
-              dataKey="carbs"
-              fill="url(#colorCarbs)"
-              name="Total Carbs (g)"
-            />
-          </BarChart>
-        );
-      case "calories":
-        return (
-          <BarChart data={processedData.chartData}>
-            <defs>
-              <linearGradient id="colorCalories" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#ef4444" stopOpacity={0.2} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-            <XAxis dataKey="date" stroke="#9ca3af" />
-            <YAxis
-              stroke="#9ca3af"
-              label={{
-                value: "kcal",
-                angle: -90,
-                position: "insideLeft",
-                fill: "#6b7280",
-              }}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend />
-            <Bar
-              dataKey="calories"
-              fill="url(#colorCalories)"
-              name="Total Calories (kcal)"
-            />
-          </BarChart>
-        );
-      case "exercise":
-        return (
-          <BarChart data={processedData.chartData}>
-            <defs>
-              <linearGradient id="colorExercise" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8} />
-                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.2} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-            <XAxis dataKey="date" stroke="#9ca3af" />
-            <YAxis
-              stroke="#9ca3af"
-              label={{
-                value: "minutes",
-                angle: -90,
-                position: "insideLeft",
-                fill: "#6b7280",
-              }}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend />
-            <Bar
-              dataKey="exercise"
-              fill="url(#colorExercise)"
-              name="Duration (min)"
-            />
-          </BarChart>
-        );
-      // --- ADDED: Health Score mini-line chart ---
-      case "healthScore":
-        return (
-          <LineChart data={processedData.healthScoreByDate}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-            <XAxis dataKey="shortDate" stroke="#9ca3af" />
-            <YAxis
-              stroke="#9ca3af"
-              domain={[0, 100]}
-              label={{
-                value: "Score (/100)",
-                angle: -90,
-                position: "insideLeft",
-                fill: "#6b7280",
-              }}
-            />
-            <Tooltip
-              formatter={(value) => `${value}/100`}
-              labelFormatter={(label) => `Date: ${label}`}
-            />
-            <Legend />
-            <Line
-              type="monotone"
-              dataKey="score"
-              stroke="#10b981"
-              strokeWidth={2}
-              dot={{ r: 3 }}
-              activeDot={{ r: 6 }}
-              name="Health Score"
-            />
-          </LineChart>
-        );
-      default:
-        return null;
-    }
+            {/* Add Area only for glucose chart */}
+            {activeChart === 'glucose' && (
+                <Area
+                  type="monotone"
+                  dataKey="glucose"
+                  stroke={false}
+                  fill={`url(#color${activeChart})`}
+                />
+            )}
+        </LineChart>
+    );
   };
 
   // Loading State UI
-  if (loading) {
+  if (loading && allEntries.length === 0) { // Only show full-screen loader on initial load
     return (
       <div className="w-full h-screen flex flex-col items-center justify-center bg-gray-50 text-gray-600">
         <Loader2 className="w-12 h-12 animate-spin text-blue-500" />
@@ -712,6 +660,22 @@ const Dashboard = () => {
     );
   }
 
+  // --- MODIFIED --- Create subtitles for stat cards
+  const carbSubtitle = (
+    <>
+      <Utensils className="w-3 h-3" /> {processedData.todayManualCarbs.toFixed(0)}g
+      <span className="ml-1 mr-1">+</span>
+      <Camera className="w-3 h-3" /> {processedData.todayImageCarbs.toFixed(0)}g
+    </>
+  );
+  const calSubtitle = (
+     <>
+      <Utensils className="w-3 h-3" /> {processedData.todayManualCalories.toFixed(0)}
+      <span className="ml-1 mr-1">+</span>
+      <Camera className="w-3 h-3" /> {processedData.todayImageCalories.toFixed(0)}
+    </>
+  );
+
   // Main component render
   return (
     <>
@@ -736,7 +700,7 @@ const Dashboard = () => {
               Your Daily Dashboard
             </h1>
             <p className="text-gray-500 mt-1">
-              A summary of your health today. Welcome back!
+              A complete summary of your health today. Welcome back!
             </p>
           </header>
 
@@ -751,8 +715,10 @@ const Dashboard = () => {
                 unit="mg/dL"
                 icon={<Droplet className="w-8 h-8 text-white" />}
                 color="blue"
+                subtitle="Most recent reading"
               />
             </div>
+            {/* --- MODIFIED --- Added subtitle with data breakdown */}
             <div
               style={{ animationDelay: "0.3s" }}
               className="animate-fadeInUp"
@@ -763,8 +729,10 @@ const Dashboard = () => {
                 unit="g"
                 icon={<Utensils className="w-8 h-8 text-white" />}
                 color="orange"
+                subtitle={carbSubtitle}
               />
             </div>
+            {/* --- MODIFIED --- Added subtitle with data breakdown */}
             <div
               style={{ animationDelay: "0.4s" }}
               className="animate-fadeInUp"
@@ -775,6 +743,7 @@ const Dashboard = () => {
                 unit="kcal"
                 icon={<Flame className="w-8 h-8 text-white" />}
                 color="red"
+                 subtitle={calSubtitle}
               />
             </div>
             <div
@@ -787,42 +756,19 @@ const Dashboard = () => {
                 unit="mins"
                 icon={<HeartPulse className="w-8 h-8 text-white" />}
                 color="purple"
+                subtitle="Total activity logged"
               />
             </div>
 
-            {/* --- ADDED: Health Score StatCard --- */}
             <div style={{ animationDelay: "0.55s" }} className="animate-fadeInUp">
-              <div className="bg-white/70 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-white/20 transform hover:scale-105 transition-transform duration-300">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-500 font-medium">Health Score</p>
-                    <p className="text-3xl font-bold text-gray-800">
-                      {processedData.healthScore}
-                      <span className="text-lg ml-1 font-normal text-gray-600">
-                        /100
-                      </span>
-                    </p>
-                    <p className="text-sm mt-2 text-gray-500">A quick heuristic combining calories, carbs, glucose, and exercise for the selected date range.</p>
-                  </div>
-                  <div
-                    className={`w-16 h-16 rounded-full flex items-center justify-center bg-gradient-to-br from-emerald-500 to-emerald-400`}
-                  >
-                    <Brain className="w-8 h-8 text-white" />
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between">
-                  <HealthScoreBadge score={processedData.healthScore} />
-                  <div className="text-right text-sm text-gray-500">
-                    <p>Trend</p>
-                    <p className="font-medium">
-                      {processedData.healthScoreByDate.length > 0
-                        ? `${processedData.healthScoreByDate[processedData.healthScoreByDate.length - 1].score}/100`
-                        : `${processedData.healthScore}/100`}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <StatCard
+                title="Health Score"
+                value={processedData.healthScore}
+                unit="/100"
+                icon={<Brain className="w-8 h-8 text-white" />}
+                color="green"
+                subtitle="Avg. for selected range"
+              />
             </div>
           </div>
 
@@ -855,7 +801,7 @@ const Dashboard = () => {
                   Visualize your progress over time.
                 </p>
               </div>
-              <div className="flex items-center space-x-2 text-sm mt-4 md:mt-0 bg-gray-100 p-2 rounded-lg">
+              <div className="flex items-center space-x-2 text-sm mt-4 md:mt-0 bg-gray-100 p-2 rounded-lg shadow-inner">
                 <Calendar className="w-5 h-5 text-gray-500" />
                 <input
                   type="date"
@@ -863,7 +809,8 @@ const Dashboard = () => {
                   onChange={(e) =>
                     setDateRange((prev) => ({ ...prev, start: e.target.value }))
                   }
-                  className="bg-transparent border-none focus:ring-0"
+                  className="bg-transparent border-none focus:ring-0 text-gray-700"
+                  max={dateRange.end}
                 />
                 <span className="text-gray-400">-</span>
                 <input
@@ -872,7 +819,9 @@ const Dashboard = () => {
                   onChange={(e) =>
                     setDateRange((prev) => ({ ...prev, end: e.target.value }))
                   }
-                  className="bg-transparent border-none focus:ring-0"
+                  className="bg-transparent border-none focus:ring-0 text-gray-700"
+                  min={dateRange.start}
+                  max={new Date().toISOString().split("T")[0]}
                 />
               </div>
             </div>
@@ -904,10 +853,9 @@ const Dashboard = () => {
               </ResponsiveContainer>
             </div>
 
-            {/* --- ADDED: Quick Health Score mini chart below main chart for visual reinforcement --- */}
             <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="col-span-1 md:col-span-2">
-                <div className="bg-white/80 p-4 rounded-xl border border-gray-100 shadow-sm">
+                <div className="bg-white/80 p-4 rounded-xl border border-gray-100 shadow-sm h-full">
                   <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center">
                     <Brain className="w-4 h-4 mr-2 text-emerald-500" />
                     Health Score Trend
@@ -915,7 +863,7 @@ const Dashboard = () => {
                   <div style={{ height: 120 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={processedData.healthScoreByDate}>
-                        <XAxis dataKey="shortDate" stroke="#9ca3af" />
+                        <XAxis dataKey="shortDate" stroke="#9ca3af" fontSize={10} />
                         <YAxis domain={[0, 100]} hide />
                         <Tooltip
                           formatter={(value) => `${value}/100`}
@@ -935,7 +883,7 @@ const Dashboard = () => {
               </div>
 
               <div className="col-span-1">
-                <div className="bg-white/80 p-4 rounded-xl border border-gray-100 shadow-sm">
+                <div className="bg-white/80 p-4 rounded-xl border border-gray-100 shadow-sm h-full">
                   <h4 className="text-sm font-semibold text-gray-700 mb-2 flex items-center">
                     <Sparkles className="w-4 h-4 mr-2 text-purple-500" />
                     AI Insights
@@ -954,57 +902,11 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
-
-          {/* --- KEEPING REMAINING ORIGINAL LAYOUT INTACT --- */}
-          {/* You had more code and layout sections below in the original file; they are preserved exactly. */}
-          {/* For demonstration, keep rest of file intact (charts, lists, etc). */}
         </div>
       </div>
-
-      {/* --- ADDED: Hidden debug panel to help developers see the computed values while developing --- */}
-     
     </>
   );
 };
 
 export default Dashboard;
 
-/*
-================================================================================
-ADDITIONAL NOTES (kept inside the file as comments by request) — READ ME:
-================================================================================
-
-What I added (search for "// --- ADDED ---" markers):
-
-1) Extra lucide-react icons (Brain, Sparkles, ShieldCheck, MessageCircle).
-2) HealthScoreBadge and AIInsightRow small components for UI.
-3) Extended `processedData` memo to compute:
-   - healthScore (recent average or quick heuristic)
-   - healthScoreByDate (daily scores across the selected range)
-   - kept all previously returned fields (chartData, latestGlucose, etc.)
-4) AI suggestions computed locally (aiSuggestions) — a set of heuristic hints,
-   micro-goal and urgency markers. These are NOT calling any external AI API.
-5) Added a Health Score StatCard in the main stats grid (kept the original four).
-6) Added a Health Score mini-line chart view (select "Health Score" tab in chart tabs).
-7) Added an AI Insights panel showing top 3 suggestions.
-8) Added a small debug panel in the bottom-right for development.
-
-Why this approach?
-- The additions are local (no external API) to protect user privacy and to make the
-  component work without extra keys. If you want a real generative AI (OpenAI, local LLM),
-  we can wire it up later but would require keys and a network call.
-
-Possible improvements you can ask for:
-- Hook AI suggestions to a model for natural-language personalized tips (requires API key).
-- Let users configure weight of calories/carbs/exercise when computing the Health Score.
-- Add a settings panel to change target glucose ranges (currently we use 70-140 / 180 heuristic).
-- Save healthScoreByDate into Firestore for longer-term tracking and server-side analytics.
-
-IMPORTANT:
-- This file intentionally uses heuristics and is not medical advice. If users require clinical guidance,
-  show a clear legal disclaimer and ask them to consult a healthcare professional.
-
-================================================================================
-End of file — additions complete.
-================================================================================
-*/
