@@ -32,8 +32,13 @@ import {
   Menu,
   Check,
   User, // NEW: For profile icon
+  Flame, // NEW: For calories
+  Apple, // NEW: For carbs/fruits
+  Candy, // NEW: For sugars
+  Drumstick, // NEW: For loading screen
+  Carrot, // NEW: For loading screen
 } from "lucide-react";
-
+import { motion, AnimatePresence } from 'framer-motion'; 
 import { auth, db } from "./firebase/config";
 import AppContext from "./contexts/AppContext";
 import LoginPage from "./components/auth/LoginPage";
@@ -96,6 +101,16 @@ const getThemeBgClass = (color) => ({
   amber: "bg-amber-50",
 }[color] || "bg-blue-50");
 
+// ### UPDATED LOADING ITEMS ###
+const loadingItems = [
+  { icon: <Carrot className="w-16 h-16 text-orange-400" />, text: "Vitamins" },
+  { icon: <Apple className="w-16 h-16 text-green-500" />, text: "Carbs" },
+  { icon: <Candy className="w-16 h-16 text-rose-500" />, text: "Sugars" },
+  { icon: <Flame className="w-16 h-16 text-orange-500" />, text: "Calories" },
+  { icon: <Drumstick className="w-16 h-16 text-yellow-700" />, text: "Protein" },
+  { icon: <Activity className="w-16 h-16 text-blue-500" />, text: "Activity" }
+];
+
 const App = () => {
   const [userId, setUserId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -106,6 +121,8 @@ const App = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [themeColor, setThemeColor] = useState("blue");
+  
+  const [loadingIndex, setLoadingIndex] = useState(0);
 
   // Firebase user auth listener
   useEffect(() => {
@@ -124,6 +141,17 @@ const App = () => {
     });
     return () => unsubscribe();
   }, []);
+
+  // Loading animation effect
+  useEffect(() => {
+    let interval;
+    if (loading) {
+      interval = setInterval(() => {
+        setLoadingIndex(prevIndex => (prevIndex + 1) % loadingItems.length);
+      }, 1800); 
+    }
+    return () => clearInterval(interval);
+  }, [loading]); 
 
   // UPDATED: Enhanced checkOrCreateUserProfile to include new fields and tokens
   const checkOrCreateUserProfile = async (firestore, user, additionalData = {}) => {
@@ -251,13 +279,56 @@ const App = () => {
     }
   };
 
+  // ##################################################################
+  // ## UPDATED CREATIVE LOADING SCREEN
+  // ##################################################################
   if (loading) {
+    const currentItem = loadingItems[loadingIndex];
+    
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <Loader2 className={`animate-spin ${getThemeTextClass(themeColor)} w-12 h-12`} />
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-50 to-gray-100 px-4">
+        <div className="text-center space-y-8 max-w-md mx-auto">
+          
+          {/* Animated Title */}
+          <motion.h1 
+            className={`text-4xl font-bold tracking-wide ${getThemeTextClass(themeColor)}`}
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            Health Mitra
+          </motion.h1>
+
+          {/* Animated Icon Area */}
+          <div className="relative h-28 w-full flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={loadingIndex} // Key change triggers the animation
+                className="flex flex-col items-center justify-center space-y-4"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ duration: 0.4, ease: "easeInOut" }}
+              >
+                {currentItem.icon}
+                <p className="text-lg text-gray-600">{currentItem.text}</p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* ### "Loading..." DOTS ANIMATION REMOVED ### */}
+
+          {/* Fun Tip */}
+          <div className="text-sm text-gray-500 italic pt-4">
+            Tip: A balanced diet is the key to wellness! 🍎
+          </div>
+        </div>
       </div>
     );
   }
+  // ##################################################################
+  // ## END OF UPDATED LOADING SCREEN
+  // ##################################################################
 
   return (
     <AppContext.Provider value={{ db, auth, userId, showCustomModal, isAuthenticated, themeColor, updateUserTokens }}> {/* UPDATED: Added updateUserTokens to context */}
@@ -343,6 +414,7 @@ const App = () => {
               </button>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-wide">Health Mitra</h1>
             </div>
+            
             {isAuthenticated && (
               <button onClick={handleLogout} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition">
                 <LogOut className="w-5 h-5" />

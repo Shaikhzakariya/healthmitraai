@@ -118,12 +118,11 @@ function NutriBotApp({ isAuthenticated, userId }) {
         isOpen: false,
         title: '',
         message: '',
-        onConfirm: () => {},
+        onConfirm: () => { },
         confirmText: 'OK',
         showCancelButton: false,
     });
     // State to hold the chat ID temporarily while confirm modal is open
-    const [chatToDelete, setChatToDelete] = useState(null);
 
     const messagesEndRef = useRef(null);
     const audioRef = useRef(null);
@@ -238,8 +237,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
             await setDoc(docRef, profile, { merge: true });
             setUserProfile(profile);
             setShowProfileModal(false);
-        } catch (error)
-        {
+        } catch (error) {
             console.error("Error saving user profile:", error);
         }
     };
@@ -307,25 +305,30 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     // --- 4. NEW: This function opens the delete confirmation modal ---
     const handleDeleteChatRequest = (chatId) => {
-        setChatToDelete(chatId); // Store the ID
+        // setChatToDelete(chatId); // <-- DELETE THIS
         setModalConfig({
             isOpen: true,
             title: 'Delete Chat',
             message: 'Are you sure you want to permanently delete this chat and all its messages?',
-            onConfirm: () => handleDeleteConfirm(),
+
+            // --- MODIFICATION ---
+            // Pass chatId directly to handleDeleteConfirm
+            onConfirm: () => handleDeleteConfirm(chatId),
+            // --------------------
+
             confirmText: 'Delete',
             showCancelButton: true,
         });
     };
 
     // --- 5. NEW: This function is called when the user confirms deletion ---
-    const handleDeleteConfirm = () => {
-        if (chatToDelete) {
-            deleteChatLogic(chatToDelete);
+    const handleDeleteConfirm = (chatId) => { // <-- ACCEPT chatId AS AN ARGUMENT
+        if (chatId) { // <-- CHECK THE ARGUMENT
+            deleteChatLogic(chatId);
         }
         // Close modal and clear temp ID
         setModalConfig({ ...modalConfig, isOpen: false });
-        setChatToDelete(null);
+        // setChatToDelete(null); // <-- DELETE THIS
     };
 
     const getBotResponse = async (chatHistory, imageData) => {
@@ -542,10 +545,10 @@ function NutriBotApp({ isAuthenticated, userId }) {
     return (
         <div className=" bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 flex justify-center p-1 md:p-1 font-inter text-white">
             <div className="relative w-full max-w-6xl h-[90vh] md:h-[92vh] bg-gray-800 bg-opacity-70 backdrop-filter backdrop-blur-lg  shadow-2xl overflow-hidden border border-purple-700/50 flex flex-col md:flex-row">
-                
+
                 {/* --- RENDER THE MODALS --- */}
                 {showProfileModal && <ProfileModal onSubmit={saveUserProfile} onClose={() => setShowProfileModal(false)} userProfile={userProfile} />}
-                
+
                 <ConfirmationModal
                     isOpen={modalConfig.isOpen}
                     onClose={() => setModalConfig({ ...modalConfig, isOpen: false })}
@@ -596,7 +599,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                     ID: {userId}
                                 </span>
                             )}
-                            <button 
+                            <button
                                 onClick={() => setCurrentPage('home')}
                                 className="float-left text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
                                 title="Home"
