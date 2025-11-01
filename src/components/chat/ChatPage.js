@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useContext, useMemo } from 'react'; // Import useContext and useMemo
 import { 
     MessageSquare, Utensils, Database, Cloudy, Globe, HeartPulse, 
     BookOpen, ShoppingCart, Search, Send, Mic, X, ImageIcon as Image,
-    Menu, Sparkles, Crown
+    Menu, Sparkles, Crown, LayoutGrid,PanelLeft, MenuSquare,MenuIcon
 } from 'lucide-react';
+import AppContext from '../../contexts/AppContext'; // Import AppContext
 import CityFoodSuggestionsComponent from './features/CityFoodSuggestionsComponent';
 import FoodLookupPage from './features/FoodLookupPage';
 import WeatherFoodSuggestions from './features/WeatherFoodSuggestions';
@@ -16,19 +17,37 @@ import NutrientFacts from './NutrientFacts';
 import { renderBotMessage } from '../../utils/messageRenderer';
 import { Bot, Play, Pause } from 'lucide-react';
 
-const ChatPage = ({ messages, input, setInput, isLoading, isListening, handleSendMessage, toggleSpeechRecognition, handleTextToSpeech, isPlaying, messagesEndRef, suggestions, handleKeyPress, fact, handleImageUpload, imagePreview, clearImageUpload, onFeatureSelect, activeFeature }) => {
-    const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+// This is the complete list of all possible features
+const allFeatures = [
+    { id: 'chat', label: 'Chat', icon: <MessageSquare className="w-6 h-6" /> },
+    { id: 'food-guide', label: 'Food Guide', icon: <Utensils className="w-6 h-6" /> }, // Royal Only
+    { id: 'food-lookup', label: 'Food Lookup', icon: <Database className="w-6 h-6" /> },
+    { id: 'weather-food', label: 'Weather Food', icon: <Cloudy className="w-6 h-6" /> },
+    { id: 'cultural-explorer', label: 'Explorer', icon: <Globe className="w-6 h-6" /> },
+    { id: 'symptom-recommender', label: 'Symptom Helper', icon: <HeartPulse className="w-6 h-6" /> }, // Royal Only
+    { id: 'myth-buster', label: 'Myth Buster', icon: <BookOpen className="w-6 h-6" /> },
+    { id: 'grocery-list', label: 'Grocery & Prep', icon: <ShoppingCart className="w-6 h-6" /> }, // Royal Only
+];
 
-    const features = [
-        { id: 'chat', label: 'Chat', icon: <MessageSquare className="w-6 h-6" /> },
-        { id: 'food-guide', label: 'Food Guide', icon: <Utensils className="w-6 h-6" /> },
-        { id: 'food-lookup', label: 'Food Lookup', icon: <Database className="w-6 h-6" /> },
-        { id: 'weather-food', label: 'Weather Food', icon: <Cloudy className="w-6 h-6" /> },
-        { id: 'cultural-explorer', label: 'Explorer', icon: <Globe className="w-6 h-6" /> },
-        { id: 'symptom-recommender', label: 'Symptom Helper', icon: <HeartPulse className="w-6 h-6" /> },
-        { id: 'myth-buster', label: 'Myth Buster', icon: <BookOpen className="w-6 h-6" /> },
-        { id: 'grocery-list', label: 'Grocery & Prep', icon: <ShoppingCart className="w-6 h-6" /> },
-    ];
+// These are the features that should be hidden from 'Premium'
+const premiumHiddenFeatures = ['food-guide', 'symptom-recommender', 'grocery-list', 'myth-buster'];
+
+const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isListening, handleSendMessage, toggleSpeechRecognition, handleTextToSpeech, isPlaying, messagesEndRef, suggestions, handleKeyPress, fact, handleImageUpload, imagePreview, clearImageUpload, onFeatureSelect, activeFeature }) => {
+    const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+    
+    // Get the user's plan from the context
+    const { userPlan } = useContext(AppContext);
+
+    // Filter the features based on the user's plan
+    const visibleFeatures = useMemo(() => {
+        if (userPlan === 'Premium') {
+            // If user is Premium, filter out the Royal-only features
+            return allFeatures.filter(feature => !premiumHiddenFeatures.includes(feature.id));
+        }
+        
+        // If user is Royal (or any other non-Premium plan), show all features
+        return allFeatures;
+    }, [userPlan]);
 
     // Determine which content to show based on the active feature
     const renderChatContent = () => {
@@ -141,14 +160,14 @@ const ChatPage = ({ messages, input, setInput, isLoading, isListening, handleSen
                     ))}
                     {isLoading && (
                         <>
-                            <AnalyzingLoader isImage={!!imagePreview}/>
+                            <AnalyzingLoader isImage={isSendingImage}/>
                             <NutrientFacts fact={fact} />
                         </>
                     )}
                     <div ref={messagesEndRef} />
                 </div>
         
-                {/* "Quick Questions" section - uncommented and made responsive */}
+                {/* "Quick Questions" section */}
                 <div className="flex-shrink-0 px-4 sm:px-6  border-t border-purple-700/50">
                     <h3 className="text-base sm:text-lg font-semibold text-purple-300 mb-2">Quick Questions</h3>
                     <div className="flex overflow-x-auto space-x-4 pb-2 custom-scrollbar-horizontal">
@@ -215,20 +234,19 @@ const ChatPage = ({ messages, input, setInput, isLoading, isListening, handleSen
     };
 
     return (
-       <div className="flex flex-col h-full w-full bg-gradient-to-br from-purple-900 to-indigo-900 overflow-hidden"> {/* Updated background to match image gradient, removed opacity for full coverage */}
+       <div className="flex flex-col h-full w-full bg-gradient-to-br from-purple-900 to-indigo-900 overflow-hidden">
             {/* Header with menu button */}
             <div className="flex-shrink-0 flex items-center justify-between px-4  border-b border-purple-700/50 bg-gray-800 bg-opacity-70">
                 <button 
                     onClick={() => setIsMenuOpen(true)} 
                     className="p-2 rounded-full hover:bg-gray-700 transition-all duration-300"
                 >
-                    <Menu className="w-6 h-6 text-white" />
+                    <LayoutGrid className="w-6 h-6 text-white" />
                 </button>
                 <span className="text-white font-semibold text-base sm:text-lg">
-                    {features.find(f => f.id === activeFeature)?.label || 'NutriBot AI'}
+                    {allFeatures.find(f => f.id === activeFeature)?.label || 'NutriBot AI'}
                 </span>
-                {/* Placeholder for potential other icons, like settings */}
-                <div className="w-6 h-6" /> {/* Balance layout */}
+                <div className="w-6 h-6" />
             </div>
 
             {/* Sidebar Menu */}
@@ -244,7 +262,8 @@ const ChatPage = ({ messages, input, setInput, isLoading, isListening, handleSen
                         </button>
                     </div>
                     <div className="flex flex-col space-y-2 p-4 overflow-y-auto custom-scrollbar">
-                        {features.map(({ id, label, icon }) => (
+                        {/* UPDATED: Map over 'visibleFeatures' instead of 'allFeatures' */}
+                        {visibleFeatures.map(({ id, label, icon }) => (
                             <button
                                 key={id}
                                 onClick={() => {

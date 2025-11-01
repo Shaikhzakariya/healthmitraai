@@ -1,214 +1,15 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc, increment } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc } from 'firebase/firestore'; // Removed increment
 import { Loader2, Candy, Plus, Edit, Trash2, X, Utensils, Zap, BarChart, BookText, Calendar, Clock, Flame, BrainCircuit, Pizza, Wheat, Drumstick } from 'lucide-react';
 import { ResponsiveContainer, BarChart as RechartsBarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts';
 
 import AppContext from "../../contexts/AppContext";
-import FoodModal from './FoodModal'; // Assuming it's in the same folder
-// --- Modal Component (Optimized for Mobile) ---
-// const FoodModal = ({ isOpen, onClose, onSubmit, initialData, editingId }) => {
-//     const [name, setName] = useState('');
-//     const [carbohydrates, setCarbohydrates] = useState('');
-//     const [calories, setCalories] = useState('');
-//     const [sugars, setSugars] = useState('');
-//     const [protein, setProtein] = useState('');
-//     const [fat, setFat] = useState('');
-//     const [mealType, setMealType] = useState('Snack');
-//     const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-//     const [time, setTime] = useState(new Date().toTimeString().slice(0, 5));
-//     const [notes, setNotes] = useState('');
-
-//     useEffect(() => {
-//         if (isOpen) {
-//             if (initialData) {
-//                 setName(initialData.name || '');
-//                 setCarbohydrates(initialData.carbohydrates || '');
-//                 setCalories(initialData.calories || '');
-//                 setSugars(initialData.sugars || '');
-//                 setProtein(initialData.protein || '');
-//                 setFat(initialData.fat || '');
-//                 setMealType(initialData.mealType || 'Snack');
-//                 setDate(initialData.date || new Date().toISOString().slice(0, 10));
-//                 setTime(initialData.time || new Date().toTimeString().slice(0, 5));
-//                 setNotes(initialData.notes || '');
-//             } else {
-//                 setName(''); setCarbohydrates(''); setCalories(''); setSugars(''); setProtein(''); setFat('');
-//                 setMealType('Snack');
-//                 setDate(new Date().toISOString().slice(0, 10));
-//                 setTime(new Date().toTimeString().slice(0, 5));
-//                 setNotes('');
-//             }
-//         }
-//     }, [initialData, isOpen]);
-
-//     if (!isOpen) return null;
-
-//     const handleSubmit = (e) => {
-//         e.preventDefault();
-//         onSubmit({ name, carbohydrates, calories, sugars, protein, fat, mealType, date, time, notes });
-//     };
-
-//     return (
-//         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-2 z-50">
-//             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg m-2 flex flex-col max-h-[90vh]">
-//                 {/* Header */}
-//                 <div className="flex-shrink-0 flex justify-between items-center p-4 sm:p-6 border-b border-gray-200">
-//                     <h3 className="text-xl sm:text-2xl font-bold text-gray-800">
-//                         {editingId ? 'Edit Food Entry' : 'Add Food Entry'}
-//                     </h3>
-//                     <button
-//                         onClick={onClose}
-//                         className="p-2 rounded-full text-gray-500 hover:bg-gray-100"
-//                     >
-//                         <X />
-//                     </button>
-//                 </div>
-
-//                 {/* Form Wrapper */}
-//                 <form onSubmit={handleSubmit} className="flex-grow flex flex-col overflow-hidden">
-//                     {/* Scrollable Form Fields */}
-//                     <div className="flex-grow overflow-y-auto p-4 sm:p-6 space-y-4">
-//                         {/* Name & Meal Type */}
-//                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Food/Meal Name</label>
-//                                 <input
-//                                     type="text"
-//                                     value={name}
-//                                     onChange={(e) => setName(e.target.value)}
-//                                     placeholder="e.g., Apple, Salad"
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                     required
-//                                 />
-//                             </div>
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Meal Type</label>
-//                                 <select
-//                                     value={mealType}
-//                                     onChange={(e) => setMealType(e.target.value)}
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                 >
-//                                     <option>Breakfast</option>
-//                                     <option>Lunch</option>
-//                                     <option>Dinner</option>
-//                                     <option>Snack</option>
-//                                 </select>
-//                             </div>
-//                         </div>
-
-//                         {/* Macros */}
-//                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Calories (kcal)</label>
-//                                 <input
-//                                     type="number"
-//                                     value={calories}
-//                                     onChange={(e) => setCalories(e.target.value)}
-//                                     placeholder="150"
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                     required
-//                                 />
-//                             </div>
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Carbs (g)</label>
-//                                 <input
-//                                     type="number"
-//                                     value={carbohydrates}
-//                                     onChange={(e) => setCarbohydrates(e.target.value)}
-//                                     placeholder="30"
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                     required
-//                                 />
-//                             </div>
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Protein (g)</label>
-//                                 <input
-//                                     type="number"
-//                                     value={protein}
-//                                     onChange={(e) => setProtein(e.target.value)}
-//                                     placeholder="10"
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                 />
-//                             </div>
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Fat (g)</label>
-//                                 <input
-//                                     type="number"
-//                                     value={fat}
-//                                     onChange={(e) => setFat(e.target.value)}
-//                                     placeholder="8"
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                 />
-//                             </div>
-//                         </div>
-
-//                         {/* Sugars */}
-//                         <div>
-//                             <label className="block text-sm font-medium text-gray-600 mb-1">Sugars (g)</label>
-//                             <input
-//                                 type="number"
-//                                 value={sugars}
-//                                 onChange={(e) => setSugars(e.target.value)}
-//                                 placeholder="15"
-//                                 className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                             />
-//                         </div>
-
-//                         {/* Date & Time */}
-//                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Date</label>
-//                                 <input
-//                                     type="date"
-//                                     value={date}
-//                                     onChange={(e) => setDate(e.target.value)}
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                     required
-//                                 />
-//                             </div>
-//                             <div>
-//                                 <label className="block text-sm font-medium text-gray-600 mb-1">Time</label>
-//                                 <input
-//                                     type="time"
-//                                     value={time}
-//                                     onChange={(e) => setTime(e.target.value)}
-//                                     className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                                     required
-//                                 />
-//                             </div>
-//                         </div>
-
-//                         {/* Notes */}
-//                         <div>
-//                             <label className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
-//                             <textarea
-//                                 value={notes}
-//                                 onChange={(e) => setNotes(e.target.value)}
-//                                 rows="3"
-//                                 placeholder="e.g., Post-workout snack..."
-//                                 className="w-full p-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 transition"
-//                             ></textarea>
-//                         </div>
-//                     </div>
-
-//                     {/* Footer with Submit Button */}
-//                     <div className="flex-shrink-0 p-4 sm:p-6 border-t border-gray-200 bg-gray-50/50">
-//                         <button
-//                             type="submit"
-//                             className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition flex items-center justify-center text-lg"
-//                         >
-//                             {editingId ? 'Update Entry' : 'Save Entry'}
-//                         </button>
-//                     </div>
-//                 </form>
-//             </div>
-//         </div>
-//     );
-// };
+import FoodModal from './FoodModal'; 
 
 // --- Main Food Tracker Component ---
 const FoodTracker = ({ showCustomModal }) => {
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    // UPDATED: Get token info and update function from context
+    const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppContext);
 
     const [foodEntries, setFoodEntries] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -216,7 +17,7 @@ const FoodTracker = ({ showCustomModal }) => {
     const [editingEntry, setEditingEntry] = useState(null);
     const [aiQuery, setAiQuery] = useState('');
     const [isAiLoading, setIsAiLoading] = useState(false);
-    const [activeChart, setActiveChart] = useState('Calories'); // State for active chart tab
+    const [activeChart, setActiveChart] = useState('Calories');
 
     useEffect(() => {
         if (!db || !userId || !isAuthenticated) {
@@ -244,6 +45,13 @@ const FoodTracker = ({ showCustomModal }) => {
         if (!aiQuery.trim()) {
             showCustomModal("Please enter a food description."); return;
         }
+        
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            showCustomModal("You have exceeded your AI token limit for this period. Please upgrade your plan to continue using this feature.");
+            return;
+        }
+
         setIsAiLoading(true);
 
         const prompt = `Analyze the following meal description: "${aiQuery}". Provide your best estimate for its nutritional content for a single serving. Combine all items into one total. If no quantity is specified, assume a standard portion size. Respond ONLY with a JSON object.`;
@@ -265,9 +73,9 @@ const FoodTracker = ({ showCustomModal }) => {
         };
 
         try {
-            const response = await fetch("/.netlify/functions/generateContent", { // Replace with your actual API endpoint
+            const response = await fetch("/.netlify/functions/generateContent", {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-            });
+            }); //
             if (!response.ok) {
                 const errorBody = await response.json().catch(() => ({}));
                 throw new Error(`API error: ${response.status} - ${JSON.stringify(errorBody)}`);
@@ -276,25 +84,22 @@ const FoodTracker = ({ showCustomModal }) => {
             const result = await response.json();
             const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
 
-            // UPDATED: Track token usage if available in response
-            if (result.usageMetadata && db && userId) {
+            // UPDATED: Use context function to update tokens
+            if (result.usageMetadata) {
                 const promptTokens = result.usageMetadata.promptTokenCount || 0;
                 const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
                 const additionalTokens = promptTokens + completionTokens;
                 if (additionalTokens > 0) {
-                    const userDocRef = doc(db, `users/${userId}`);
-                    await updateDoc(userDocRef, {
-                        totalTokensUsed: increment(additionalTokens)
-                    }).catch(console.error);
+                    updateUserTokens(additionalTokens); // Use context function
                 }
-            }
+            } //
 
             if (!jsonString) throw new Error("Empty response from AI.");
 
             const parsedData = JSON.parse(jsonString);
             setEditingEntry(parsedData);
             setIsModalOpen(true);
-            setAiQuery(''); 
+            setAiQuery('');
         } catch (err) {
             console.error("AI Quick Add Error:", err);
             showCustomModal(`AI analysis failed: ${err.message}. Please try manual entry.`);
@@ -334,11 +139,11 @@ const FoodTracker = ({ showCustomModal }) => {
             console.error("Error saving food entry:", error);
             if (showCustomModal) showCustomModal("Failed to save food entry.");
         }
-    };
+    }; //
 
     const handleEdit = (entry) => {
         setEditingEntry(entry); setIsModalOpen(true);
-    };
+    }; //
 
     const handleDelete = (id) => {
         showCustomModal("Are you sure you want to delete this food entry?", async () => {
@@ -350,7 +155,7 @@ const FoodTracker = ({ showCustomModal }) => {
                 showCustomModal("Failed to delete food entry.");
             }
         });
-    };
+    }; //
 
     const openModal = () => {
         setEditingEntry(null); setIsModalOpen(true);
@@ -360,7 +165,7 @@ const FoodTracker = ({ showCustomModal }) => {
         setEditingEntry(null); setIsModalOpen(false);
     };
 
-    // --- Data Processing for Charts and Groups ---
+    // --- Data Processing for Charts and Groups (no change) ---
     const processedData = useMemo(() => {
         const today = new Date().toISOString().slice(0, 10);
         const todayEntries = foodEntries.filter(e => e.date === today);
@@ -399,16 +204,17 @@ const FoodTracker = ({ showCustomModal }) => {
         }, {});
 
         return { todayTotals, macroData, weeklyCaloriesData, weeklyCarbsData, groupedEntries };
-    }, [foodEntries]);
+    }, [foodEntries]); //
 
     const MACRO_COLORS = ['#3b82f6', '#10b981', '#f59e0b'];
 
+    // --- Render (no change) ---
     return (
         <>
             <style>{` body { background-color: #f9fafb; } `}</style>
             <div className="min-h-screen p-4 sm:p-6 lg:p-8 font-sans">
                 <div className="max-w-6xl mx-auto">
-                    {/* --- Header --- */}
+                    {/* Header */}
                     <header className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
                         <div className="text-center sm:text-left">
                             <h1 className="text-3xl lg:text-4xl font-bold text-gray-800 flex items-center justify-center sm:justify-start"><Utensils className="mr-3 text-orange-500" />Food Dashboard</h1>
@@ -430,7 +236,7 @@ const FoodTracker = ({ showCustomModal }) => {
                         </div>
                     </header>
 
-                    {/* --- Today's Dashboard & Weekly Chart --- */}
+                    {/* Today's Dashboard & Weekly Chart */}
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                         <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border">
                             <div className="flex items-center justify-between mb-4">
@@ -471,7 +277,7 @@ const FoodTracker = ({ showCustomModal }) => {
                         </div>
                     </div>
 
-                    {/* --- Food Entries Log --- */}
+                    {/* Food Entries Log */}
                     {loading && <div className="flex justify-center p-8"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>}
 
                     {!loading && foodEntries.length === 0 && (

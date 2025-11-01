@@ -6,7 +6,14 @@ import { Loader2, Utensils, Lightbulb, ChefHat, PlusCircle } from 'lucide-react'
 import FoodModal from '../common/FoodModal'; // Adjust the path as needed
 
 const MealPlannerPage = ({ showCustomModal }) => {
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    // UPDATED: Get token info and update function from context
+    const { 
+        db, 
+        userId, 
+        isAuthenticated, 
+        updateUserTokens, 
+        hasExceededLimit 
+    } = useContext(AppContext);
     
     const [mealPlan, setMealPlan] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -14,7 +21,6 @@ const MealPlannerPage = ({ showCustomModal }) => {
     const [userGoals, setUserGoals] = useState(null);
     const [recentFoods, setRecentFoods] = useState([]);
     
-    // State for the food logging modal
     const [isFoodModalOpen, setIsFoodModalOpen] = useState(false);
     const [mealToLog, setMealToLog] = useState(null);
 
@@ -36,15 +42,22 @@ const MealPlannerPage = ({ showCustomModal }) => {
             const foodQuery = query(collection(db, `users/${userId}/foodEntries`), orderBy('timestamp', 'desc'), where('timestamp', '>=', new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()));
             const foodSnapshot = await getDocs(foodQuery);
             const foods = foodSnapshot.docs.map(doc => doc.data().name);
-            setRecentFoods([...new Set(foods)]); // Unique food names
+            setRecentFoods([...new Set(foods)]);
         };
         fetchPrerequisites();
-    }, [db, userId, isAuthenticated]);
+    }, [db, userId, isAuthenticated]); //
 
     const generateMealPlan = async () => {
         setLoading(true);
         setError(null);
         setMealPlan(null);
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            setLoading(false);
+            return;
+        }
 
         const calorieTarget = userGoals?.dailyCalories || 2000;
         const carbTarget = userGoals?.dailyCarbs || 250;
@@ -77,17 +90,27 @@ const MealPlannerPage = ({ showCustomModal }) => {
                     required: ["breakfast", "lunch", "dinner", "summary"]
                 }
             }
-        };
+        }; //
 
         try {
             const response = await fetch("/.netlify/functions/generateContent", {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-            });
+            }); //
             if (!response.ok) throw new Error(`API error: ${response.status}`);
             
             const result = await response.json();
             const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!jsonString) throw new Error("Empty response from AI.");
+
+            // UPDATED: Add token tracking
+            if (result.usageMetadata && updateUserTokens) {
+                const promptTokens = result.usageMetadata.promptTokenCount || 0;
+                const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    updateUserTokens(additionalTokens);
+                }
+            }
 
             setMealPlan(JSON.parse(jsonString));
         } catch (err) {
@@ -97,7 +120,7 @@ const MealPlannerPage = ({ showCustomModal }) => {
         }
     };
     
-    // Function to handle logging a meal
+    // Function to handle logging a meal (no change)
     const handleOpenLogModal = (meal, mealType) => {
         setMealToLog({
             name: meal.name,
@@ -106,9 +129,9 @@ const MealPlannerPage = ({ showCustomModal }) => {
             mealType: mealType,
         });
         setIsFoodModalOpen(true);
-    };
+    }; //
     
-    // Function to save the meal to Firestore
+    // Function to save the meal to Firestore (no change)
     const handleSaveLoggedMeal = async (data) => {
         try {
             const entryData = {
@@ -128,11 +151,12 @@ const MealPlannerPage = ({ showCustomModal }) => {
             showCustomModal("Failed to log meal.");
             console.error(error);
         }
-    };
+    }; //
 
     const totalPlanCalories = mealPlan ? mealPlan.breakfast.calories + mealPlan.lunch.calories + mealPlan.dinner.calories : 0;
     const totalPlanCarbs = mealPlan ? mealPlan.breakfast.carbs + mealPlan.lunch.carbs + mealPlan.dinner.carbs : 0;
 
+    // --- Render (no change) ---
     return (
         <>
             <div className="space-y-6 px-4 py-6 max-w-4xl mx-auto">
@@ -176,7 +200,6 @@ const MealPlannerPage = ({ showCustomModal }) => {
                 )}
             </div>
             
-            {/* Re-use the FoodModal for logging */}
             {isFoodModalOpen && (
                 <FoodModal 
                     isOpen={isFoodModalOpen}

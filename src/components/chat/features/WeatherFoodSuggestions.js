@@ -17,9 +17,11 @@ import {
     increment,
     getDocs
 } from 'firebase/firestore';
-import AppCont from '../../../contexts/AppContext';
+import AppContext from '../../../contexts/AppContext'; // UPDATED: Correct context name
+
 const WeatherFoodSuggestions = ({ onGoBack }) => {
-     const { db, userId, isAuthenticated } = useContext(AppCont);
+     // UPDATED: Get token info from context
+     const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppContext);
     const [location, setLocation] = useState('');
     const [weather, setWeather] = useState(null);
     const [suggestions, setSuggestions] = useState(null);
@@ -43,6 +45,13 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
             setError("Please enter a location.");
             return;
         }
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            return;
+        }
+
         setLocation(loc);
         setIsLoading(true);
         setError(null);
@@ -71,16 +80,13 @@ const WeatherFoodSuggestions = ({ onGoBack }) => {
             if (response.candidates && response.candidates.length > 0) {
                 const fullText = response.candidates[0].content.parts[0].text;
 
-                // UPDATED: Track token usage if available in response
-                if (response.usageMetadata && db && userId) {
+                // UPDATED: Use context function to update tokens
+                if (response.usageMetadata && updateUserTokens) {
                     const promptTokens = response.usageMetadata.promptTokenCount || 0;
                     const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
                     const additionalTokens = promptTokens + completionTokens;
                     if (additionalTokens > 0) {
-                        const userDocRef = doc(db, `users/${userId}`);
-                        await updateDoc(userDocRef, {
-                            totalTokensUsed: increment(additionalTokens)
-                        }).catch(console.error);
+                        updateUserTokens(additionalTokens); // Use context function
                     }
                 }
 

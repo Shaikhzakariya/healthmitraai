@@ -10,7 +10,8 @@ import {
 import AppContext from '../../../contexts/AppContext';
 
 const MythBuster = ({ onGoBack }) => {
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    // UPDATED: Get token info from context
+    const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppContext);
     const [myth, setMyth] = useState('');
     const [result, setResult] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -23,6 +24,13 @@ const MythBuster = ({ onGoBack }) => {
             setError("Please enter a myth or a question.");
             return;
         }
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            return;
+        }
+
         setMyth(mythToBust);
         setIsLoading(true);
         setError(null);
@@ -48,16 +56,13 @@ Act as a science communicator and nutrition expert. Provide a clear, concise, an
             if (response.candidates && response.candidates.length > 0) {
                 const text = response.candidates[0].content.parts[0].text;
 
-                // UPDATED: Track token usage if available in response
-                if (response.usageMetadata && db && userId) {
+                // UPDATED: Use context function to update tokens
+                if (response.usageMetadata && updateUserTokens) {
                     const promptTokens = response.usageMetadata.promptTokenCount || 0;
                     const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
                     const additionalTokens = promptTokens + completionTokens;
                     if (additionalTokens > 0) {
-                        const userDocRef = doc(db, `users/${userId}`);
-                        await updateDoc(userDocRef, {
-                            totalTokensUsed: increment(additionalTokens)
-                        }).catch(console.error);
+                        updateUserTokens(additionalTokens); // Use context function
                     }
                 }
 

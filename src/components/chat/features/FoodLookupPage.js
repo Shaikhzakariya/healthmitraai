@@ -17,9 +17,11 @@ import {
     getDocs
 } from 'firebase/firestore';
 import AppCont from '../../../contexts/AppContext';
+
 const FoodLookupPage = ({ onGoBack }) => {
     const [query, setQuery] = useState('');
-    const { db, userId, isAuthenticated } = useContext(AppCont);
+    // UPDATED: Get hasExceededLimit and updateUserTokens from context
+    const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppCont);
     const [suggestions, setSuggestions] = useState([]);
     const [foodData, setFoodData] = useState(null);
     const [initialItems, setInitialItems] = useState([]);
@@ -37,6 +39,11 @@ const FoodLookupPage = ({ onGoBack }) => {
     ];
 
     const getNutritionalInfo = async (foodItem) => {
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            throw new Error("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+        }
+
         const prompt = `Provide a detailed nutritional breakdown for 100g of "${foodItem}". Include values for Calories, Protein, Carbohydrates, Sugar, Fat, and Fiber.`;
         const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
 
@@ -76,16 +83,13 @@ const FoodLookupPage = ({ onGoBack }) => {
         if (response.candidates && response.candidates.length > 0) {
             const jsonText = response.candidates[0].content.parts[0].text;
 
-            // UPDATED: Track token usage if available in response
-            if (response.usageMetadata && db && userId) {
+            // UPDATED: Use context function to update tokens
+            if (response.usageMetadata && updateUserTokens) {
                 const promptTokens = response.usageMetadata.promptTokenCount || 0;
                 const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
                 const additionalTokens = promptTokens + completionTokens;
                 if (additionalTokens > 0) {
-                    const userDocRef = doc(db, `users/${userId}`);
-                    await updateDoc(userDocRef, {
-                        totalTokensUsed: increment(additionalTokens)
-                    }).catch(console.error);
+                    updateUserTokens(additionalTokens);
                 }
             }
 
@@ -98,6 +102,13 @@ const FoodLookupPage = ({ onGoBack }) => {
     useEffect(() => {
         const fetchInitialItems = async () => {
             setIsInitialLoading(true);
+            // UPDATED: Check token limit before fetching initial items
+            if (hasExceededLimit) {
+                setError("AI token limit exceeded. Cannot load initial food data.");
+                setIsInitialLoading(false);
+                return;
+            }
+
             const defaultFoods = ["Apple", "Avocado", "Chicken Breast", "Broccoli"];
             try {
                 const promises = defaultFoods.map(food => getNutritionalInfo(food));
@@ -105,13 +116,13 @@ const FoodLookupPage = ({ onGoBack }) => {
                 setInitialItems(results);
             } catch (err) {
                 console.error("Failed to fetch initial food items:", err);
-                setError("Could not load initial food data. Please check your connection.");
+                setError(err.message || "Could not load initial food data. Please check your connection.");
             } finally {
                 setIsInitialLoading(false);
             }
         };
         fetchInitialItems();
-    }, []);
+    }, [hasExceededLimit]); // Add dependency
 
     const handleInputChange = (e) => {
         const value = e.target.value;

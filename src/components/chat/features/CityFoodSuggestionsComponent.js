@@ -20,7 +20,8 @@ import {
 import AppCont from '../../../contexts/AppContext';
 
 const CityFoodSuggestionsComponent = ({ onGoBack }) => {
-    const { db, userId, isAuthenticated } = useContext(AppCont);
+    // UPDATED: Get token info and update function from context
+    const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppCont);
     const [selectedCity, setSelectedCity] = useState('');
     const [suggestions, setSuggestions] = useState(null);
     const [intro, setIntro] = useState(''); // State for the intro paragraph
@@ -39,6 +40,13 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
             setError("Please select a city first.");
             return;
         }
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            return;
+        }
+
         setSelectedCity(city);
         setIsLoading(true);
         setError(null);
@@ -46,7 +54,6 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
         setIntro(''); // Reset intro
 
         try {
-            // UPDATED: The prompt and response handling are now split
             const fullText = await generateFoodSuggestions(city);
             const parts = fullText.split('|||');
             if (parts.length > 1) {
@@ -64,7 +71,6 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
     };
 
     const generateFoodSuggestions = async (city) => {
-        // UPDATED: Prompt now asks the AI to separate the intro from the main content
         const prompt = `Act as a travel and food blogger. Start with a short, engaging introductory paragraph (2-3 sentences, no markdown) about the culinary scene in ${city}, India. Then, provide a detailed summary of the best dishes, popular street foods, and famous restaurants. Use markdown for the food list with clear headings and bullet points. Use "|||" as a separator between the intro paragraph and the markdown list.`;
 
         const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
@@ -85,27 +91,24 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
         if (responseData?.candidates?.[0]?.content?.parts?.[0]?.text) {
             const text = responseData.candidates[0].content.parts[0].text;
         
-        // UPDATED: Track token usage if available in response
-        if (responseData.usageMetadata) {
-            const promptTokens = responseData.usageMetadata.promptTokenCount || 0;
-            const completionTokens = responseData.usageMetadata.candidatesTokenCount || 0;
-            const additionalTokens = promptTokens + completionTokens;
-            if (additionalTokens > 0 && db && userId) {
-                const userDocRef = doc(db, `users/${userId}`);
-                await updateDoc(userDocRef, {
-                    totalTokensUsed: increment(additionalTokens)
-                }).catch(console.error);
+            // UPDATED: Use context function to update tokens
+            if (responseData.usageMetadata && updateUserTokens) {
+                const promptTokens = responseData.usageMetadata.promptTokenCount || 0;
+                const completionTokens = responseData.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    updateUserTokens(additionalTokens);
+                }
             }
-        }
-        
-        return text;
+            
+            return text;
         } else {
             throw new Error("Failed to get a valid response from the API.");
         }
     };
 
     return (
-        // CHANGED: Improved layout with min-height, flexbox, and background gradient
+        // (No change to render)
         <div className="p-4 sm:p-6 flex flex-col min-h-[500px] bg-gradient-to-br from-gray-900 to-purple-900/50 rounded-lg">
             {/* Header */}
             <div className="flex-shrink-0 flex items-center justify-between border-b border-purple-700/50 pb-1 mb-2">
@@ -170,7 +173,7 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
                 )}
                 {/* Suggestions Display */}
                 {(suggestions || intro) && (
-                    <div className="w-full text-left animate-fade-in p-4 sm:p-6 bg-gray-800/60 rounded-xl shadow-lg border border-purple-600/50">
+                    <div className="w-full text-left animate-fade-in p-4 sm:p-6 bg-gray-800/60 rounded-xl shadow-lg border border-purple-600/5Do">
                         <h3 className="text-xl font-bold text-center text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500 mb-4">
                             A Culinary Guide to {selectedCity}
                         </h3>
@@ -192,7 +195,6 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
             {/* Footer */}
             {(suggestions || intro) && (
                 <div className="flex-shrink-0 pt-1 flex justify-center">
-                    {/* CHANGED: Responsive button size */}
                     <button
                         onClick={() => { setSuggestions(null); setSelectedCity(''); setIntro(''); }}
                         className="bg-gray-700 text-white px-4 py-2 text-sm sm:px-6 sm:py-3 sm:text-base rounded-full shadow-lg hover:bg-gray-600 transition-all duration-300 transform hover:scale-105 active:scale-95"

@@ -18,8 +18,10 @@ import {
     getDocs
 } from 'firebase/firestore';
 import AppCont from '../../../contexts/AppContext';
+
 const CulturalFoodExplorer = ({ onGoBack }) => {
-  const { db, userId, isAuthenticated } = useContext(AppCont);
+  // UPDATED: Get token info and update function from context
+  const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppCont);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null);
   const [isTruncated, setIsTruncated] = useState(false);
@@ -48,6 +50,12 @@ const CulturalFoodExplorer = ({ onGoBack }) => {
     if (!dish || dish.trim().length === 0) {
       setError('Please enter an international dish name.');
       return;
+    }
+
+    // UPDATED: Check token limit before making API call
+    if (hasExceededLimit) {
+        setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+        return;
     }
 
     setQuery(dish);
@@ -92,16 +100,13 @@ Keep it practical, simple, and concise.`;
 
       const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || null;
 
-      // UPDATED: Track token usage if available in response
-      if (response.usageMetadata && db && userId) {
+      // UPDATED: Use context function to update tokens
+      if (response.usageMetadata && updateUserTokens) {
         const promptTokens = response.usageMetadata.promptTokenCount || 0;
         const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
         const additionalTokens = promptTokens + completionTokens;
         if (additionalTokens > 0) {
-          const userDocRef = doc(db, `users/${userId}`);
-          await updateDoc(userDocRef, {
-            totalTokensUsed: increment(additionalTokens)
-          }).catch(console.error);
+            updateUserTokens(additionalTokens);
         }
       }
 
@@ -123,7 +128,7 @@ Keep it practical, simple, and concise.`;
   };
 
   return (
-    // CHANGED: Improved padding and spacing for mobile
+    // (No change to render)
     <div className="p-4 sm:p-6 flex flex-col min-h-[520px] bg-gradient-to-br from-gray-900 to-indigo-900/50 rounded-lg">
       {/* Header */}
       <div className="flex-shrink-0 flex items-center justify-between border-b border-indigo-700/40 pb-1 mb-1">
@@ -198,7 +203,6 @@ Keep it practical, simple, and concise.`;
         {/* Result */}
         {result && (
           <div className="animate-fade-in w-full text-left p-4 sm:p-6 bg-gray-800/60 rounded-xl shadow-lg border border-indigo-600/50">
-            {/* CHANGED: Switched to a more responsive gradient-fade truncation */}
             <div
               className={`relative transition-all duration-300 ${isTruncated && !isExpanded ? 'max-h-96 overflow-hidden' : ''
                 }`}
@@ -206,7 +210,6 @@ Keep it practical, simple, and concise.`;
               <div className="prose prose-invert max-w-none bot-prose">
                 {renderBotMessage(result)}
               </div>
-              {/* This gradient fades the text out at the bottom */}
               {isTruncated && !isExpanded && (
                 <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-gray-800 to-transparent pointer-events-none" />
               )}
@@ -229,7 +232,6 @@ Keep it practical, simple, and concise.`;
       {/* Footer */}
       {result && (
         <div className="flex-shrink-0 pt-2">
-          {/* CHANGED: Optimized footer layout for mobile */}
           <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-3">
             <div className="flex items-center gap-2">
               <button

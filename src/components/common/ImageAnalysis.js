@@ -5,8 +5,14 @@ import { Loader2, Camera, Utensils, AlertCircle, Info, ShieldCheck } from 'lucid
 
 // Image Analysis Component: Allows users to upload a food image and get a nutritional analysis from the AI.
 const ImageAnalysis = ({ showCustomModal }) => {
-    // Access Firebase services and user info from the global context.
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    // UPDATED: Access Firebase services, user info, and token management from the global context.
+    const { 
+        db, 
+        userId, 
+        isAuthenticated, 
+        updateUserTokens, 
+        hasExceededLimit 
+    } = useContext(AppContext);
 
     // State for managing the image, UI, and analysis results.
     const [selectedImage, setSelectedImage] = useState(null);
@@ -138,6 +144,12 @@ const ImageAnalysis = ({ showCustomModal }) => {
             return;
         }
 
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            showCustomModal("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            return;
+        }
+
         setLoadingAnalysis(true);
         setAnalysisResult(null);
         setAnalysisDocId(null);
@@ -151,14 +163,12 @@ const ImageAnalysis = ({ showCustomModal }) => {
         reader.onloadend = async () => {
             const base64ImageData = reader.result.split(',')[1];
 
-            // ✅ UPDATED PROMPT: Asks for "sugar_level" as a string, not sugars in grams.
+            // Prompt and Schema (no change)
             const prompt = `Analyze the food item(s) in this image for a diabetic patient. Identify main food items. For each food item, provide its common name, Indian name (if applicable), estimated carbohydrates (g), sugar level (High, Medium, or Low), and calories (kcal). Also, assess its suitability for a diabetic (e.g., "Good choice", "Moderate") and provide a specific recommendation. Finally, determine if the food is "Diabetic Friendly" (respond with only "Yes" or "No"). Respond with a JSON object.`;
-
             const payload = {
                 contents: [{ role: "user", parts: [{ text: prompt }, { inlineData: { mimeType: selectedImage.type, data: base64ImageData } }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    // ✅ UPDATED SCHEMA: Changed sugars_g to sugar_level.
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
@@ -196,16 +206,13 @@ const ImageAnalysis = ({ showCustomModal }) => {
 
                 const result = await response.json();
 
-                // UPDATED: Track token usage if available in response
-                if (result.usageMetadata && db && userId) {
+                // UPDATED: Use context function to update tokens
+                if (result.usageMetadata && updateUserTokens) {
                     const promptTokens = result.usageMetadata.promptTokenCount || 0;
                     const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
                     const additionalTokens = promptTokens + completionTokens;
                     if (additionalTokens > 0) {
-                        const userDocRef = doc(db, `users/${userId}`);
-                        await updateDoc(userDocRef, {
-                            totalTokensUsed: increment(additionalTokens)
-                        }).catch(console.error);
+                        updateUserTokens(additionalTokens); // Use context function
                     }
                 }
 
@@ -231,7 +238,6 @@ const ImageAnalysis = ({ showCustomModal }) => {
                 setFoodAmounts(initialAmounts);
 
                 if (db && userId && isAuthenticated) {
-                    // The new "sugar_level" field is automatically included via the spread operator
                     const docRef = await addDoc(collection(db, `users/${userId}/imageAnalysisHistory`), {
                         timestamp: new Date().toISOString(),
                         title: finalResult.foodItems?.[0]?.foodItem || "Food Analysis",
@@ -256,7 +262,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
         };
     };
 
-    // Helper to determine color based on sugar level
+    // Helper to determine color based on sugar level (no change)
     const getSugarColor = (level) => {
         const sugarLevel = level?.toLowerCase();
         if (sugarLevel === 'high') return 'text-red-600';
@@ -265,7 +271,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
         return 'text-gray-700';
     };
 
-
+    // --- Render (no change) ---
     return (
         <div className="min-h-screen bg-gradient-to-b from-blue-50 to-gray-100 flex flex-col items-center p-4 sm:p-8">
             <div className="w-full max-w-2xl">
@@ -389,9 +395,6 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                         {calculateNutrition(item.carbohydrates_g, foodAmounts[item.id])} g
                                                     </span>
                                                 </p>
-
-                                                {/* ✅ UPDATED: Display sugar level with colors */}
-
 
                                                 <p className="flex items-center gap-2 mt-2">
                                                     🔥 <span className="font-medium">Calories:</span>

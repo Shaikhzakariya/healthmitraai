@@ -11,17 +11,25 @@ import {
   Award,
   Loader2,
   Palette,
+  Shield, // NEW: Icon for membership
 } from "lucide-react";
 
 const ProfilePage = ({ showCustomModal }) => {
-  const { db, userId, isAuthenticated } = useContext(AppContext);
+  // UPDATED: Get token/plan info from context
+  const { 
+    db, 
+    userId, 
+    isAuthenticated, 
+    userPlan, 
+    totalTokensUsed, 
+    maxTokens 
+  } = useContext(AppContext);
 
   const [userData, setUserData] = useState({
     name: "",
     email: "",
     phone: "",
     city: "",
-    totalTokensUsed: 0,
     createdAt: null,
   });
   const [isEditing, setIsEditing] = useState(false);
@@ -30,7 +38,7 @@ const ProfilePage = ({ showCustomModal }) => {
   const [tempData, setTempData] = useState({});
   const [themeColor, setThemeColor] = useState(
     localStorage.getItem("themeColor") || "#ffffff"
-  ); // Default white
+  );
 
   useEffect(() => {
     if (!db || !userId || !isAuthenticated) return;
@@ -41,12 +49,12 @@ const ProfilePage = ({ showCustomModal }) => {
         const userDocSnap = await getDoc(userDocRef);
         if (userDocSnap.exists()) {
           const data = userDocSnap.data();
+          // UPDATED: Removed token/plan info, as it comes from context
           setUserData({
             name: data.displayName || data.name || "",
             email: data.email || "",
             phone: data.phone || "",
             city: data.city || "",
-            totalTokensUsed: data.totalTokensUsed || 0,
             createdAt: data.createdAt?.toDate
               ? data.createdAt.toDate()
               : null,
@@ -66,7 +74,7 @@ const ProfilePage = ({ showCustomModal }) => {
     };
 
     fetchUserProfile();
-  }, [db, userId, isAuthenticated, showCustomModal]);
+  }, [db, userId, isAuthenticated, showCustomModal]); //
 
   const handleEditToggle = () => {
     setIsEditing(!isEditing);
@@ -93,7 +101,7 @@ const ProfilePage = ({ showCustomModal }) => {
         name: tempData.name,
         phone: tempData.phone,
         city: tempData.city,
-      });
+      }); //
 
       setUserData((prev) => ({
         ...prev,
@@ -116,7 +124,7 @@ const ProfilePage = ({ showCustomModal }) => {
     const color = e.target.value;
     setThemeColor(color);
     localStorage.setItem("themeColor", color);
-  };
+  }; //
 
   if (isLoading) {
     return (
@@ -125,6 +133,9 @@ const ProfilePage = ({ showCustomModal }) => {
       </div>
     );
   }
+  
+  // NEW: Calculate token percentage
+  const tokenPercentage = (totalTokensUsed / maxTokens) * 100;
 
   return (
     <div
@@ -173,6 +184,15 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
 
           <div className="space-y-5 text-gray-700">
+            {/* NEW: Membership Plan */}
+            <div className="flex items-center gap-3">
+              <Shield className="w-5 h-5 text-blue-500" />
+              <div className="flex-1">
+                <p className="text-xs text-gray-400 uppercase">Membership Plan</p>
+                <p className="text-sm font-semibold">{userPlan}</p>
+              </div>
+            </div>
+
             {/* Email */}
             <div className="flex items-center gap-3">
               <Mail className="w-5 h-5 text-blue-500" />
@@ -270,11 +290,11 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
         </div>
 
-        {/* Usage Stats */}
+        {/* UPDATED: Usage Stats */}
         <div className="bg-white border border-gray-200 rounded-2xl shadow-md p-6 text-center space-y-6">
           <h2 className="text-2xl font-semibold flex items-center justify-center gap-2 text-gray-800">
             <Award className="w-5 h-5 text-yellow-500" />
-            Usage Stats
+            AI Usage Stats
           </h2>
 
           <div className="space-y-4">
@@ -282,12 +302,12 @@ const ProfilePage = ({ showCustomModal }) => {
               <div
                 className="absolute top-0 left-0 h-full bg-gradient-to-r from-blue-400 via-indigo-500 to-purple-600"
                 style={{
-                  width: `${Math.min(userData.totalTokensUsed / 50, 100)}%`,
+                  width: `${Math.min(tokenPercentage, 100)}%`,
                 }}
               ></div>
             </div>
             <p className="text-4xl font-extrabold text-blue-600">
-              {userData.totalTokensUsed.toLocaleString()}
+              {totalTokensUsed.toLocaleString()} / {maxTokens.toLocaleString()}
             </p>
             <p className="text-sm text-gray-500">Total AI Tokens Used</p>
 
@@ -302,8 +322,7 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
 
           <p className="text-xs text-gray-500">
-            Tokens represent your AI activity — insights, analysis, and
-            recommendations.
+            Tokens represent your AI activity. Usage resets monthly (demo).
           </p>
         </div>
       </div>

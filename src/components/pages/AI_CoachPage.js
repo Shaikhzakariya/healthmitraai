@@ -5,7 +5,14 @@ import AppContext from '../../contexts/AppContext';
 import { Loader2, Sparkles, BrainCircuit, HeartPulse, ShieldAlert } from 'lucide-react';
 
 const AI_CoachPage = ({ showCustomModal }) => {
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    // UPDATED: Get token info and update function from context
+    const { 
+        db, 
+        userId, 
+        isAuthenticated, 
+        updateUserTokens, 
+        hasExceededLimit 
+    } = useContext(AppContext);
     
     const [insights, setInsights] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -37,12 +44,19 @@ const AI_CoachPage = ({ showCustomModal }) => {
 
         const results = await Promise.all(dataPromises);
         return Object.assign({}, ...results);
-    };
+    }; //
 
     const generateInsights = async () => {
         setLoading(true);
         setError(null);
         setInsights(null);
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            setLoading(false);
+            return;
+        }
 
         const healthData = await fetchDataForAI();
         if (!healthData) {
@@ -51,8 +65,6 @@ const AI_CoachPage = ({ showCustomModal }) => {
             return;
         }
 
-        // --- AI PROMPT ENGINEERING ---
-        // This detailed prompt guides the AI to provide a structured and safe response.
         const prompt = `
             You are an AI Health Coach for an app called healthmitrai.
             Analyze the following user health data from the last 7 days.
@@ -85,23 +97,33 @@ const AI_CoachPage = ({ showCustomModal }) => {
                     required: ["weeklySummary", "keyObservation", "positiveHighlight", "actionableSuggestion"]
                 }
             }
-        };
+        }; //
         
         try {
             const response = await fetch("/.netlify/functions/generateContent", {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
-            });
+            }); //
             if (!response.ok) throw new Error(`API error: ${response.status}`);
             
             const result = await response.json();
             const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!jsonString) throw new Error("Empty response from AI.");
 
+            // UPDATED: Add token tracking
+            if (result.usageMetadata && updateUserTokens) {
+                const promptTokens = result.usageMetadata.promptTokenCount || 0;
+                const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    updateUserTokens(additionalTokens);
+                }
+            }
+
             setInsights(JSON.parse(jsonString));
         } catch (err) {
             console.error("AI Insight Generation Error:", err);
             setError(`Failed to generate insights: ${err.message}`);
-            showCustomModal(`Analysis failed. Please try again later.`);
+            if (showCustomModal) showCustomModal(`Analysis failed. Please try again later.`);
         } finally {
             setLoading(false);
         }
@@ -113,9 +135,9 @@ const AI_CoachPage = ({ showCustomModal }) => {
             generateInsights();
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isAuthenticated]);
+    }, [isAuthenticated]); //
 
-
+    // --- Render (no change) ---
     return (
         <div className="space-y-6 px-4 py-6 max-w-4xl mx-auto">
             <div className="text-center">

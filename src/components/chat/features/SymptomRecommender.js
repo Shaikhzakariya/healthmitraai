@@ -11,7 +11,8 @@ import AppContext from '../../../contexts/AppContext';
 
 const SymptomRecommender = ({ onGoBack }) => {
 
-     const { db, userId, isAuthenticated } = useContext(AppContext);
+     // UPDATED: Get token info from context
+     const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppContext);
     const [symptom, setSymptom] = useState('');
     const [result, setResult] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -29,6 +30,13 @@ const SymptomRecommender = ({ onGoBack }) => {
             setError("Please enter a symptom or mood.");
             return;
         }
+
+        // UPDATED: Check token limit before making API call
+        if (hasExceededLimit) {
+            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            return;
+        }
+
         setSymptom(symptomToRecommend);
         setIsLoading(true);
         setError(null);
@@ -55,16 +63,13 @@ Please act as a nutritional expert. Suggest specific foods and drinks that could
             if (response.candidates && response.candidates.length > 0) {
                 const text = response.candidates[0].content.parts[0].text;
 
-                // UPDATED: Track token usage if available in response
-                if (response.usageMetadata && db && userId) {
+                // UPDATED: Use context function to update tokens
+                if (response.usageMetadata && updateUserTokens) {
                     const promptTokens = response.usageMetadata.promptTokenCount || 0;
                     const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
                     const additionalTokens = promptTokens + completionTokens;
                     if (additionalTokens > 0) {
-                        const userDocRef = doc(db, `users/${userId}`);
-                        await updateDoc(userDocRef, {
-                            totalTokensUsed: increment(additionalTokens)
-                        }).catch(console.error);
+                        updateUserTokens(additionalTokens); // Use context function
                     }
                 }
 
