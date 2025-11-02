@@ -1,17 +1,93 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { collection, addDoc, doc, setDoc, updateDoc, increment } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext'; // Assuming AppContext is in a contexts folder
-import { Loader2, Camera, Utensils, AlertCircle, Info, ShieldCheck } from 'lucide-react';
+import {
+    AlertCircle,
+    Loader2,
+    Info,
+    ScanEye,
+    Camera,
+    Utensils,
+    FlaskConical,
+    Leaf,
+    BrainCircuit,
+    Thermometer,
+    ShieldCheck,
+    HeartPulse,
+    Sparkles,
+    ClipboardCheck,
+    CheckCircle2,
+} from "lucide-react";
+
+
+// --- UPDATED: Creative Loading Component (Removed mt-8) ---
+const AnalysisLoader = () => {
+    const [currentStepIndex, setCurrentStepIndex] = useState(0);
+
+    // Array of steps, each with an icon and a message
+    const loadingSteps = [
+        { icon: ScanEye, text: "Scanning your image..." },
+        { icon: Camera, text: "Enhancing image clarity and lighting..." },
+        { icon: Utensils, text: "Identifying visible food items..." },
+        { icon: FlaskConical, text: "Detecting ingredients and portion sizes..." },
+        { icon: Leaf, text: "Analyzing nutritional content..." },
+        { icon: BrainCircuit, text: "Cross-referencing with AI food database..." },
+        { icon: Thermometer, text: "Estimating calorie density and macros..." },
+        { icon: ShieldCheck, text: "Checking diabetic suitability and sugar content..." },
+        { icon: HeartPulse, text: "Evaluating heart-healthy and protein balance..." },
+        { icon: Sparkles, text: "Generating AI insights and meal tips..." },
+        { icon: ClipboardCheck, text: "Compiling personalized recommendations..." },
+        { icon: CheckCircle2, text: "Finalizing analysis report..." },
+    ];
+
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            // Cycle through the steps
+            setCurrentStepIndex(prevIndex => (prevIndex + 1) % loadingSteps.length);
+        }, 2000); // Change text and icon every 2 seconds
+
+        return () => clearInterval(interval);
+    }, []);
+
+    // Get the current icon and text
+    const CurrentIcon = loadingSteps[currentStepIndex].icon;
+    const currentText = loadingSteps[currentStepIndex].text;
+
+    return (
+        // --- CHANGE HERE: Removed "mt-8" ---
+        <div className="bg-white p-8 rounded-2xl shadow-lg border border-gray-200 text-center animate-fade-in">
+
+            {/* Render the current icon, using a subtle pulse animation */}
+            <CurrentIcon className="w-12 h-12 text-blue-600 mx-auto mb-6 animate-pulse" />
+
+            <h3 className="text-xl font-semibold text-gray-800 mb-2 transition-all duration-300">
+                {currentText}
+            </h3>
+
+            <p className="text-gray-500 mb-8">This may take a few moments. Thank you for your patience.</p>
+
+            {/* Skeleton loading bars */}
+            <div className="space-y-4">
+                <div className="h-5 bg-gray-200 rounded-full w-3/4 mx-auto animate-pulse"></div>
+                <div className="h-5 bg-gray-200 rounded-full w-1/2 mx-auto animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                <div className="h-5 bg-gray-200 rounded-full w-5/6 mx-auto animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+            </div>
+        </div>
+    );
+};
+// --- End of updated component ---
+
 
 // Image Analysis Component: Allows users to upload a food image and get a nutritional analysis from the AI.
 const ImageAnalysis = ({ showCustomModal }) => {
     // UPDATED: Access Firebase services, user info, and token management from the global context.
-    const { 
-        db, 
-        userId, 
-        isAuthenticated, 
-        updateUserTokens, 
-        hasExceededLimit 
+    const {
+        db,
+        userId,
+        isAuthenticated,
+        updateUserTokens,
+        hasExceededLimit
     } = useContext(AppContext);
 
     // State for managing the image, UI, and analysis results.
@@ -271,7 +347,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
         return 'text-gray-700';
     };
 
-    // --- Render (no change) ---
+    // --- Render (UPDATED) ---
     return (
         <div className="min-h-screen bg-gradient-to-b from-blue-50 to-gray-100 flex flex-col items-center p-4 sm:p-8">
             <div className="w-full max-w-2xl">
@@ -280,74 +356,91 @@ const ImageAnalysis = ({ showCustomModal }) => {
                     Food Image Analysis
                 </h2>
 
-                <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 transition-all duration-300 hover:shadow-xl">
-                    <div className="flex flex-col items-center space-y-6">
-                        <label htmlFor="imageUpload" className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-md flex items-center justify-center gap-2 transition-all duration-300">
-                            <Camera className="w-6 h-6" /> Upload Food Image
-                            <input type="file" id="imageUpload" accept="image/*" onChange={handleImageChange} className="hidden" />
-                        </label>
-
-                        {imagePreview && (
-                            <div className="w-full max-w-md border-2 border-gray-200 p-2 rounded-xl overflow-hidden shadow-inner transition-transform duration-300 hover:scale-105">
-                                <img src={imagePreview} alt="Preview" className="w-full h-auto rounded-lg" />
-                            </div>
-                        )}
-
-                        <div className="flex justify-center items-center gap-4 w-full max-w-md">
-                            <label htmlFor="instantMode" className="text-sm font-medium text-gray-700 flex items-center gap-1">
-                                <Info className="w-5 h-5 text-gray-500" />
-                                Instant Nutrient Data
+                {/* --- THIS IS THE UPDATED RENDER LOGIC --- */}
+                {!loadingAnalysis ? (
+                    <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200 transition-all duration-300 hover:shadow-xl animate-fade-in">
+                        <div className="flex flex-col items-center space-y-6">
+                            <label htmlFor="imageUpload" className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-md flex items-center justify-center gap-2 transition-all duration-300">
+                                <Camera className="w-6 h-6" /> Upload Food Image
+                                <input type="file" id="imageUpload" accept="image/*" onChange={handleImageChange} className="hidden" />
                             </label>
-                            <input
-                                type="checkbox"
-                                id="instantMode"
-                                checked={instantNutrientMode}
-                                onChange={toggleInstantNutrientMode}
-                                className="hidden"
-                            />
-                            <div
-                                className={`relative w-12 h-6 rounded-full transition-all duration-300 cursor-pointer ${instantNutrientMode ? 'bg-blue-600' : 'bg-gray-300'}`}
-                                onClick={toggleInstantNutrientMode}
-                            >
-                                <div
-                                    className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transform transition-all duration-300 ${instantNutrientMode ? 'translate-x-6' : 'translate-x-0'}`}
+
+                            {imagePreview && (
+                                <div className="w-full max-w-md border-2 border-gray-200 p-2 rounded-xl overflow-hidden shadow-inner transition-transform duration-300 hover:scale-105">
+                                    <div className="w-full h-72 flex items-center justify-center bg-gray-50 rounded-lg overflow-hidden">
+                                        <img
+                                            src={imagePreview}
+                                            alt="Preview"
+                                            className="object-contain w-full h-full transition-all duration-300"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+
+
+                            <div className="flex justify-center items-center gap-4 w-full max-w-md">
+                                <label htmlFor="instantMode" className="text-sm font-medium text-gray-700 flex items-center gap-1">
+                                    <Info className="w-5 h-5 text-gray-500" />
+                                    Instant Nutrient Data
+                                </label>
+                                <input
+                                    type="checkbox"
+                                    id="instantMode"
+                                    checked={instantNutrientMode}
+                                    onChange={toggleInstantNutrientMode}
+                                    className="hidden"
                                 />
+                                <div
+                                    className={`relative w-12 h-6 rounded-full transition-all duration-300 cursor-pointer ${instantNutrientMode ? 'bg-blue-600' : 'bg-gray-300'}`}
+                                    onClick={toggleInstantNutrientMode}
+                                >
+                                    <div
+                                        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transform transition-all duration-300 ${instantNutrientMode ? 'translate-x-6' : 'translate-x-0'}`}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        {/* Goal update checkbox */}
-                        <div className="flex justify-center items-center gap-4 w-full max-w-md mt-2">
-                            <input
-                                type="checkbox"
-                                id="goalUpdate"
-                                checked={goalUpdate}
-                                onChange={() => setGoalUpdate(prev => !prev)}
-                                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                            />
-                            <label htmlFor="goalUpdate" className="text-gray-700 text-sm font-medium">
-                                Update Goals with this image
-                            </label>
-                        </div>
+                            {/* Goal update checkbox */}
+                            <div className="flex justify-center items-center gap-4 w-full max-w-md mt-2">
+                                <input
+                                    type="checkbox"
+                                    id="goalUpdate"
+                                    checked={goalUpdate}
+                                    onChange={() => setGoalUpdate(prev => !prev)}
+                                    className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                />
+                                <label htmlFor="goalUpdate" className="text-gray-700 text-sm font-medium">
+                                    Update Goals with this image
+                                </label>
+                            </div>
 
-                        <button
-                            onClick={analyzeImage}
-                            disabled={!selectedImage || loadingAnalysis}
-                            className="w-full max-w-md py-3 px-8 rounded-full shadow-md flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-300"
-                        >
-                            {loadingAnalysis && <Loader2 className="animate-spin w-6 h-6" />}
-                            {loadingAnalysis ? 'Analyzing...' : 'Analyze Image'}
-                        </button>
+                            <button
+                                onClick={analyzeImage}
+                                disabled={!selectedImage || loadingAnalysis}
+                                className="w-full max-w-md py-3 px-8 rounded-full shadow-md flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold disabled:bg-gray-400 disabled:cursor-not-allowed transition-all duration-300"
+                            >
+                                {loadingAnalysis && <Loader2 className="animate-spin w-6 h-6" />}
+                                {'Analyze Image'}
+                            </button>
+                        </div>
                     </div>
-                </div>
+                ) : (
+                    <AnalysisLoader />
+                )}
+                {/* --- END OF UPDATED RENDER LOGIC --- */}
 
-                {error && (
-                    <div className="mt-6 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-xl flex items-center gap-2">
+
+                {/* Error and Result blocks only show when *not* loading */}
+                {/* --- FINAL TWEAK: Added animate-fade-in --- */}
+                {error && !loadingAnalysis && (
+                    <div className="mt-6 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-xl flex items-center gap-2 animate-fade-in">
                         <AlertCircle className="w-6 h-6" />
                         <span><strong>Error:</strong> {error}</span>
                     </div>
                 )}
 
-                {analysisResult && (
+                {/* --- FINAL TWEAK: Added animate-fade-in --- */}
+                {analysisResult && !loadingAnalysis && (
                     <div className="mt-8 bg-white p-2 rounded-2xl shadow-lg border border-gray-200 space-y-6 animate-fade-in">
                         <h3 className="text-2xl font-semibold text-gray-800 flex items-center gap-2">
                             <Utensils className="w-6 h-6 text-blue-600" />
@@ -380,7 +473,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
                                                     step="1"
                                                     value={foodAmounts[item.id] || ""}
                                                     onChange={(e) => handleAmountChange(item.id, e.target.value)}
-                                                    className="w-full p-2 pr-8 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-center cursor-text hover:shadow-md hover:border-blue-400 placeholder-gray-400"
+                                                    className="w-full p-1 pr-8 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-center cursor-text hover:shadow-md hover:border-blue-400 placeholder-gray-400"
                                                     placeholder="100"
                                                 />
                                                 <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">

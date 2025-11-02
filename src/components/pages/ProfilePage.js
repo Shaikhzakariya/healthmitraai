@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useContext } from "react";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  updateDoc,
+  setDoc,
+  serverTimestamp,
+} from "firebase/firestore";
 import AppContext from "../../contexts/AppContext";
 import {
   User,
@@ -11,18 +17,17 @@ import {
   Award,
   Loader2,
   Palette,
-  Shield, // NEW: Icon for membership
+  Shield,
 } from "lucide-react";
 
 const ProfilePage = ({ showCustomModal }) => {
-  // UPDATED: Get token/plan info from context
-  const { 
-    db, 
-    userId, 
-    isAuthenticated, 
-    userPlan, 
-    totalTokensUsed, 
-    maxTokens 
+  const {
+    db,
+    userId,
+    isAuthenticated,
+    userPlan,
+    totalTokensUsed,
+    maxTokens,
   } = useContext(AppContext);
 
   const [userData, setUserData] = useState({
@@ -40,6 +45,7 @@ const ProfilePage = ({ showCustomModal }) => {
     localStorage.getItem("themeColor") || "#ffffff"
   );
 
+  // --------------------- FETCH USER PROFILE ---------------------
   useEffect(() => {
     if (!db || !userId || !isAuthenticated) return;
 
@@ -47,9 +53,25 @@ const ProfilePage = ({ showCustomModal }) => {
       try {
         const userDocRef = doc(db, `users/${userId}`);
         const userDocSnap = await getDoc(userDocRef);
+
         if (userDocSnap.exists()) {
           const data = userDocSnap.data();
-          // UPDATED: Removed token/plan info, as it comes from context
+
+          // Initialize token info if missing
+          if (!data.totalTokens || !data.tokensUsed || !data.plan) {
+            const totalTokens = maxTokens || 50000;
+            const tokensUsed = totalTokensUsed || 0;
+            const remainingTokens = totalTokens - tokensUsed;
+
+            await updateDoc(userDocRef, {
+              totalTokens,
+              tokensUsed,
+              remainingTokens,
+              plan: userPlan || "Free",
+              createdAt: data.createdAt || serverTimestamp(),
+            });
+          }
+
           setUserData({
             name: data.displayName || data.name || "",
             email: data.email || "",
@@ -64,6 +86,31 @@ const ProfilePage = ({ showCustomModal }) => {
             phone: data.phone || "",
             city: data.city || "",
           });
+        } else {
+          // If user doc doesn't exist, create it with defaults
+          const totalTokens = maxTokens || 50000;
+          const tokensUsed = totalTokensUsed || 0;
+          const remainingTokens = totalTokens - tokensUsed;
+
+          await setDoc(userDocRef, {
+            name: "",
+            email: "",
+            phone: "",
+            city: "",
+            plan: userPlan || "Free",
+            totalTokens,
+            tokensUsed,
+            remainingTokens,
+            createdAt: serverTimestamp(),
+          });
+
+          setUserData({
+            name: "",
+            email: "",
+            phone: "",
+            city: "",
+            createdAt: null,
+          });
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -74,8 +121,9 @@ const ProfilePage = ({ showCustomModal }) => {
     };
 
     fetchUserProfile();
-  }, [db, userId, isAuthenticated, showCustomModal]); //
+  }, [db, userId, isAuthenticated, showCustomModal, totalTokensUsed, maxTokens, userPlan]);
 
+  // --------------------- HANDLERS ---------------------
   const handleEditToggle = () => {
     setIsEditing(!isEditing);
     if (!isEditing) {
@@ -95,13 +143,23 @@ const ProfilePage = ({ showCustomModal }) => {
   const handleSave = async () => {
     if (!db || !userId) return;
     setIsSaving(true);
+
     try {
       const userDocRef = doc(db, `users/${userId}`);
+      const totalTokens = maxTokens || 50000;
+      const tokensUsed = totalTokensUsed || 0;
+      const remainingTokens = totalTokens - tokensUsed;
+
       await updateDoc(userDocRef, {
         name: tempData.name,
         phone: tempData.phone,
         city: tempData.city,
-      }); //
+        totalTokens,
+        tokensUsed,
+        remainingTokens,
+        plan: userPlan || "Free",
+        updatedAt: serverTimestamp(),
+      });
 
       setUserData((prev) => ({
         ...prev,
@@ -124,8 +182,9 @@ const ProfilePage = ({ showCustomModal }) => {
     const color = e.target.value;
     setThemeColor(color);
     localStorage.setItem("themeColor", color);
-  }; //
+  };
 
+  // --------------------- LOADING ---------------------
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px] bg-gray-100">
@@ -133,10 +192,11 @@ const ProfilePage = ({ showCustomModal }) => {
       </div>
     );
   }
-  
-  // NEW: Calculate token percentage
+
+  // --------------------- TOKEN CALCULATION ---------------------
   const tokenPercentage = (totalTokensUsed / maxTokens) * 100;
 
+  // --------------------- UI RENDER ---------------------
   return (
     <div
       className="min-h-screen py-10 px-4 font-inter transition-all duration-500"
@@ -184,11 +244,13 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
 
           <div className="space-y-5 text-gray-700">
-            {/* NEW: Membership Plan */}
+            {/* Membership Plan */}
             <div className="flex items-center gap-3">
               <Shield className="w-5 h-5 text-blue-500" />
               <div className="flex-1">
-                <p className="text-xs text-gray-400 uppercase">Membership Plan</p>
+                <p className="text-xs text-gray-400 uppercase">
+                  Membership Plan
+                </p>
                 <p className="text-sm font-semibold">{userPlan}</p>
               </div>
             </div>
@@ -265,6 +327,7 @@ const ProfilePage = ({ showCustomModal }) => {
               </div>
             </div>
 
+            {/* Save / Cancel Buttons */}
             {isEditing && (
               <div className="flex gap-3 pt-3">
                 <button
@@ -290,7 +353,7 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
         </div>
 
-        {/* UPDATED: Usage Stats */}
+        {/* Usage Stats */}
         <div className="bg-white border border-gray-200 rounded-2xl shadow-md p-6 text-center space-y-6">
           <h2 className="text-2xl font-semibold flex items-center justify-center gap-2 text-gray-800">
             <Award className="w-5 h-5 text-yellow-500" />
@@ -306,6 +369,7 @@ const ProfilePage = ({ showCustomModal }) => {
                 }}
               ></div>
             </div>
+
             <p className="text-4xl font-extrabold text-blue-600">
               {totalTokensUsed.toLocaleString()} / {maxTokens.toLocaleString()}
             </p>

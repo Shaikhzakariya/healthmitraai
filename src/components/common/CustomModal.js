@@ -2,7 +2,8 @@ import React from 'react';
 
 const CustomModal = ({ content, onConfirm, onCancel }) => (
     <div className="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50">
-        <div className="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+            <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-[20rem]">
+
             <p className="text-lg mb-4 text-center">{content}</p>
             <div className="flex justify-center space-x-4">
                 {onConfirm && (

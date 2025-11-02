@@ -418,17 +418,42 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     const getBotResponse = async (chatHistory, imageData) => {
         // ... (This function's logic remains mostly the same, but we update token tracking) ...
-        const apiChatHistory = chatHistory.map(msg => ({
+      
+
+      const apiChatHistory = chatHistory.map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'model',
             parts: [{ text: msg.text }]
         }));
 
+        // --- UPDATED PROMPT TO RESTRICT CONTEXT ---
+        const systemPromptBase = `
+        Your name is HealthAi. You are an AI-powered nutrition and health assistant for this application.
+        
+        Your ONLY purpose is to answer questions related to health, nutrition, food, recipes, exercise, and wellness.
+        
+        **Your strict rules:**
+        1.  **NEVER** answer questions outside of this health and nutrition context.
+        2.  If asked who created you, who you are, about programming, AI, or any other off-topic subject, you MUST politely decline.
+        3.  When you decline, you must say: "I am HealthAi, your personal nutrition assistant. I can only help with questions about food, health, nutrition and wellness."
+        4.  Do not use your generic "I am a large language model..." response. You are "HealthAi".
+        `;
+
         if (userProfile && userProfile.name) {
-            const profilePrompt = `You are a nutrition expert. The user is named ${userProfile.name}, is ${userProfile.age} years old, has dietary restrictions of ${userProfile.restrictions}, and a health goal of ${userProfile.goal}. Respond to their queries based on this context.`;
-            apiChatHistory.unshift({ role: "user", parts: [{ text: profilePrompt }] });
+            const profileContext = `
+            The user's name is ${userProfile.name}, is ${userProfile.age} years old, has dietary restrictions of "${userProfile.restrictions}", and a health goal of "${userProfile.goal}".
+            Personalize your health-related answers based on this context.
+            `;
+            // We combine the base rules with the user's profile
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
         } else {
-            apiChatHistory.unshift({ role: "user", parts: [{ text: "You are a helpful and friendly nutrition expert. Generate responses with rich formatting using markdown-like syntax for bold text (**text**), lists (* list item), and horizontal rules (---) for a better UI." }] });
+            const genericContext = `
+            You are a helpful and friendly nutrition expert. 
+            Generate responses with rich formatting using markdown-like syntax for bold text (**text**), lists (* list item), and horizontal rules (---) for a better UI.
+            `;
+            // We combine the base rules with the generic instructions
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + genericContext }] });
         }
+        // --- END OF UPDATE ---
 
         let payload;
         if (imageData) {

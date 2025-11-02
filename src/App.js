@@ -60,7 +60,7 @@ import MealPlannerPage from "./components/pages/MealPlannerPage";
 import AI_Coach from "./components/pages/AI_CoachPage";
 import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
 
-// Theme presets (no change)
+// Theme presets (unchanged)
 const themeColors = [
   { name: "blue", color: "bg-blue-500" },
   { name: "green", color: "bg-green-500" },
@@ -104,7 +104,43 @@ const loadingItems = [
   { icon: <Drumstick className="w-16 h-16 text-yellow-700" />, text: "Protein" },
   { icon: <Activity className="w-16 h-16 text-blue-500" />, text: "Activity" }
 ];
-// End Theme presets
+
+// === LOGOUT CONFIRM MODAL ===
+const LogoutConfirmModal = ({ isOpen, onClose, onConfirm }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-orange-100 rounded-full">
+            <LogOut className="w-6 h-6 text-orange-600" />
+          </div>
+          <h3 className="text-xl font-bold text-gray-800 dark:text-white">Logout?</h3>
+        </div>
+
+        <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">
+          Are you sure you want to log out? You'll need to sign in again to access your data.
+        </p>
+
+        <div className="flex gap-3 justify-end">
+          <button
+            onClick={onClose}
+            className="px-5 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className="px-6 py-2 bg-gradient-to-r from-orange-600 to-red-600 text-white font-bold rounded-lg hover:from-orange-700 hover:to-red-700 transition"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const App = () => {
   const [userId, setUserId] = useState(null);
@@ -122,7 +158,18 @@ const App = () => {
   const [totalTokensUsed, setTotalTokensUsed] = useState(0);
   const [maxTokens, setMaxTokens] = useState(100000);
 
-  // **UPDATED: This hook now ONLY loads existing user data**
+  // === LOGOUT MODAL STATE ===
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  const openLogoutModal = () => setShowLogoutModal(true);
+  const closeLogoutModal = () => setShowLogoutModal(false);
+  const confirmLogout = async () => {
+    closeLogoutModal();
+    await signOut(auth);
+    // onAuthStateChanged will handle reset
+  };
+
+  // **onAuthStateChanged (unchanged)**
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -130,23 +177,16 @@ const App = () => {
         setUserId(user.uid);
         setCurrentPage("dashboard");
         
-        // This hook now only *reads* the profile for *returning* users.
-        // Profile *creation* is handled by handleRegister/handleGoogleLogin.
         const userDocRef = doc(db, `users/${user.uid}`);
         const userDocSnap = await getDoc(userDocRef);
 
         if (userDocSnap.exists()) {
-          // User exists, load their data (this is for logins)
           const userProfile = userDocSnap.data();
           setUserPlan(userProfile.membershipPlan || 'Basic');
           setTotalTokensUsed(userProfile.totalTokensUsed || 0);
           setMaxTokens(userProfile.maxTokens || 100000);
         }
-        // If doc doesn't exist, it means handleRegister/handleGoogleLogin
-        // is in the process of creating it and will set the state.
-        
       } else {
-        // User is logging out
         setIsAuthenticated(false);
         setUserId(null);
         setCurrentPage("login");
@@ -159,7 +199,7 @@ const App = () => {
     return () => unsubscribe();
   }, []);
 
-  // Loading animation effect (no change)
+  // Loading animation
   useEffect(() => {
     let interval;
     if (loading) {
@@ -170,14 +210,12 @@ const App = () => {
     return () => clearInterval(interval);
   }, [loading]); 
 
-  // This function is now ONLY called by handleRegister/handleGoogleLogin
   const checkOrCreateUserProfile = async (firestore, user, additionalData = {}) => {
     const userDocRef = doc(firestore, `users/${user.uid}`);
     let userDocSnap = await getDoc(userDocRef);
     let profileData;
 
     if (!userDocSnap.exists()) {
-      // This is a new user
       const membershipPlan = additionalData.plan || 'Basic'; 
       let maxTokens = 100000; 
       if (membershipPlan === 'Premium') {
@@ -201,22 +239,18 @@ const App = () => {
       };
       await setDoc(userDocRef, profileData);
     } else {
-      // This is a returning user
       profileData = userDocSnap.data();
     }
     return profileData;
   };
 
-  // handleLogin (no change)
   const handleLogin = async (email, password) => {
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     if (!userCredential.user.emailVerified) {
       throw { code: "auth/email-not-verified", message: "Email not verified." };
     }
-    // onAuthStateChanged will handle loading the profile
   };
   
-  // handleResendVerification (no change)
   const handleResendVerification = async () => {
      try {
         if(auth.currentUser) {
@@ -230,18 +264,14 @@ const App = () => {
     }
   };
 
-  // **UPDATED: This function now sets the state after creation**
   const handleRegister = async (email, password, name, phone, city, plan) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
     await updateProfile(user, { displayName: name });
     
-    // Create the profile *and* get the data back
     const userProfile = await checkOrCreateUserProfile(db, user, { name, phone, city, plan });
 
-    // **THIS IS THE FIX**: Set the state immediately after creation
-    // This stops onAuthStateChanged from loading a non-existent doc
     setUserPlan(userProfile.membershipPlan);
     setTotalTokensUsed(userProfile.totalTokensUsed);
     setMaxTokens(userProfile.maxTokens);
@@ -249,28 +279,18 @@ const App = () => {
     await sendEmailVerification(user);
   };
 
-  // **UPDATED: This function now sets the state after creation**
   const handleGoogleLogin = async (plan = 'Basic') => {
     const provider = new GoogleAuthProvider();
     const userCredential = await signInWithPopup(auth, provider);
     const user = userCredential.user;
 
-    // Create the profile *and* get the data back
     const userProfile = await checkOrCreateUserProfile(db, user, { plan: plan });
     
-    // **THIS IS THE FIX**: Set the state immediately after creation
     setUserPlan(userProfile.membershipPlan);
     setTotalTokensUsed(userProfile.totalTokensUsed);
     setMaxTokens(userProfile.maxTokens);
   };
 
-  // handleLogout (no change)
-  const handleLogout = async () => {
-    await signOut(auth);
-    // State resets are handled by onAuthStateChanged
-  };
-
-  // updateUserTokens (no change)
   const updateUserTokens = async (additionalTokens) => {
     if (!userId) return;
     try {
@@ -284,7 +304,6 @@ const App = () => {
     }
   };
 
-  // showCustomModal / closeCustomModal (no change)
   const showCustomModal = (content, action = null) => {
     setModalContent(content);
     setModalAction(() => action);
@@ -297,7 +316,6 @@ const App = () => {
     setModalAction(null);
   };
 
-  // navLinks logic (no change)
   const allNavLinks = [
     { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
     { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
@@ -329,7 +347,6 @@ const App = () => {
     { page: "register", label: "Register", icon: <UserPlus className="w-5 h-5" /> },
   ];
 
-  // renderPage (no change)
   const renderPage = () => {
     if (!isAuthenticated) {
       return currentPage === "register" ? (
@@ -347,7 +364,6 @@ const App = () => {
         />
       );
     }
-    // Switch statement for authenticated pages (no change)
     switch (currentPage) {
       case "dashboard": return <Dashboard />;
       case "glucose": return <GlucoseTracker showCustomModal={showCustomModal} />;
@@ -370,7 +386,6 @@ const App = () => {
 
   const hasExceededLimit = totalTokensUsed >= maxTokens;
 
-  // Loading Screen (no change)
   if (loading) {
     const currentItem = loadingItems[loadingIndex];
     
@@ -401,14 +416,13 @@ const App = () => {
             </AnimatePresence>
           </div>
           <div className="text-sm text-gray-500 italic pt-4">
-            Tip: A balanced diet is the key to wellness! 🍎
+            Tip: A balanced diet is the key to wellness!
           </div>
         </div>
       </div>
     );
   }
 
-  // AppContext.Provider (no change)
   return (
     <AppContext.Provider value={{ 
         db, auth, userId, showCustomModal, isAuthenticated, themeColor, userPlan, 
@@ -426,7 +440,7 @@ const App = () => {
       `}</style>
 
       <div className="min-h-screen flex flex-col font-inter bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800">
-        {/* Side Drawer (no change) */}
+        {/* Side Drawer */}
         <div className={`fixed inset-0 z-50 flex transition-all duration-500 ${isDrawerOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-full pointer-events-none"}`}>
           <aside className="relative w-72 max-w-[85vw] bg-white dark:bg-gray-900 shadow-2xl border-r border-gray-200 dark:border-gray-700 rounded-r-3xl flex flex-col overflow-hidden">
             <div className="flex items-center justify-between p-4 border-b border-white/30">
@@ -474,7 +488,7 @@ const App = () => {
           <div className="flex-grow bg-black/40 backdrop-blur-sm" onClick={() => setIsDrawerOpen(false)} />
         </div>
 
-        {/* Header (no change) */}
+        {/* Header */}
         <header className={`sticky top-0 z-40 bg-gradient-to-r ${getThemeHeaderClass(themeColor)} text-white p-4 shadow-xl backdrop-blur-xl`}>
           <div className="container mx-auto flex justify-between items-center">
             <div className="flex items-center gap-4">
@@ -484,19 +498,34 @@ const App = () => {
               <h1 className="text-2xl sm:text-3xl font-bold tracking-wide">Health Mitra</h1>
             </div>
             
+            {/* LOGOUT BUTTON → OPENS MODAL */}
             {isAuthenticated && (
-              <button onClick={handleLogout} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition">
+              <button
+                onClick={openLogoutModal}
+                className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition"
+                title="Logout"
+              >
                 <LogOut className="w-5 h-5" />
               </button>
             )}
           </div>
         </header>
 
-        <main className="flex-grow container mx-auto  sm:px-6  transition-all duration-300">{renderPage()}</main>
+        <main className="flex-grow container mx-auto sm:px-6 transition-all duration-300">
+          {renderPage()}
+        </main>
 
+        {/* Custom Modal */}
         {showModal && (
           <CustomModal content={modalContent} onConfirm={modalAction} onCancel={closeCustomModal} />
         )}
+
+        {/* Logout Confirmation Modal */}
+        <LogoutConfirmModal
+          isOpen={showLogoutModal}
+          onClose={closeLogoutModal}
+          onConfirm={confirmLogout}
+        />
       </div>
     </AppContext.Provider>
   );
