@@ -215,7 +215,7 @@ const Dashboard = () => {
         todayImageCalories: 0,
         todayExercise: 0,
         chartData: [],
-        healthScore: 100,
+        healthScore: 0,
         healthScoreByDate: [],
       };
 

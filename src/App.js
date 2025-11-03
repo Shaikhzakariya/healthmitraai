@@ -20,6 +20,7 @@ import {
   Loader2,
   Camera,
   Target,
+  Trophy,
   Bot,
   UserPlus,
   LogIn,
@@ -36,7 +37,7 @@ import {
   Apple, 
   Candy, 
   Drumstick, 
-  Carrot, 
+  Carrot, Images, AlertTriangle, GlassWater
 } from "lucide-react";
 import { motion, AnimatePresence } from 'framer-motion'; 
 import { auth, db } from "./firebase/config";
@@ -59,6 +60,9 @@ import MedicationTracker from "./components/pages/MedicationTracker/MedicationTr
 import MealPlannerPage from "./components/pages/MealPlannerPage";
 import AI_Coach from "./components/pages/AI_CoachPage";
 import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
+import SymptomTracker from "./components/common/SmyptomTracker";
+import HydrationTracker from "./components/common/HydrationTracker";
+import ChallengesPage from "./components/pages/ChallengesPage";
 
 // Theme presets (unchanged)
 const themeColors = [
@@ -317,27 +321,36 @@ const App = () => {
   };
 
   const allNavLinks = [
-    { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
-    { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
-    { page: "glucose", label: "Glucose", icon: <Droplet className="w-5 h-5" /> },
-    { page: "exercise", label: "Exercise", icon: <Activity className="w-5 h-5" /> },
-    { page: "imageAnalysis", label: "Analyze Food", icon: <Camera className="w-5 h-5" /> },
-    { page: "imageAnalysisHistory", label: "Image Dashboard", icon: <Camera className="w-5 h-5" /> },
-    { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
-    { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
-    { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
-    { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
-    { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
-    { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
-    { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
-    { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> }, 
-    { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
+  
+  { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
+  { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
+  { page: "glucose", label: "Glucose", icon: <Droplet className="w-5 h-5" /> },
+  { page: "exercise", label: "Exercise", icon: <Activity className="w-5 h-5" /> },
+  { page: "imageAnalysis", label: "Analyze Food", icon: <Camera className="w-5 h-5" /> },
+  { page: "imageAnalysisHistory", label: "Image Dashboard", icon: <Images className="w-5 h-5" /> }, // ← FIXED!
+  { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
+  { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
+  { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
+  { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
+  { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
+  { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
+  { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
+  { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
+  { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
+  { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
+  { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
+  { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+
   ];
 
   const navLinks = allNavLinks.filter(link => {
     if (userPlan === 'Basic') {
-      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach', 'medicationtracker'];
+      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage'];
       return !hiddenForBasic.includes(link.page);
+    }
+    if (userPlan === 'Premium') {
+      const hiddenForPremium = ['hydrationTracker','symptomTracker'];
+      return !hiddenForPremium.includes(link.page);
     }
     return true; 
   });
@@ -377,6 +390,9 @@ const App = () => {
       case "imageAnalysis": return <ImageAnalysis showCustomModal={showCustomModal} />;
       case "imageAnalysisHistory": return <ImageAnalysisHistory showCustomModal={showCustomModal} />;
       case "goals": return <GoalsPage showCustomModal={showCustomModal} />;
+      case "symptomTracker": return <SymptomTracker showCustomModal={showCustomModal} />;
+      case "hydrationTracker": return <HydrationTracker showCustomModal={showCustomModal} />;
+      case "challengesPage": return <ChallengesPage showCustomModal={showCustomModal} />;
       case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
       case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />; 
       case "contactFeedbackPage": return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
