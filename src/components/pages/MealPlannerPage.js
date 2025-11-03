@@ -296,9 +296,8 @@ Example (Indian, 2 days):
                             className="border-gray-300 rounded-md shadow-sm focus:border-green-500 focus:ring-green-500"
                         >
                             <option value={1}>1 Day</option>
+                            <option value={2}>2 Days</option>
                             <option value={3}>3 Days</option>
-                            <option value={7}>7 Days</option>
-                            <option value={10}>10 Days</option>
                         </select>
                     </div>
                 </div>
