@@ -373,7 +373,7 @@ const ProfilePage = ({ showCustomModal }) => {
             <p className="text-4xl font-extrabold text-blue-600">
               {totalTokensUsed.toLocaleString()} / {maxTokens.toLocaleString()}
             </p>
-            <p className="text-sm text-gray-500">Total AI Tokens Used</p>
+            <p className="text-sm text-gray-500">Total AI Credits Used</p>
 
             {userData.createdAt && (
               <div className="pt-2">
@@ -386,7 +386,7 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
 
           <p className="text-xs text-gray-500">
-            Tokens represent your AI activity. Usage resets monthly (demo).
+            Credits represent your AI activity.
           </p>
         </div>
       </div>

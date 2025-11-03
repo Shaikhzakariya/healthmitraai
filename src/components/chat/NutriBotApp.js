@@ -542,8 +542,8 @@ function NutriBotApp({ isAuthenticated, userId }) {
         if (hasExceededLimit) {
             setModalConfig({
                 isOpen: true,
-                title: 'Token Limit Exceeded',
-                message: 'You have exceeded your AI token limit for this period. Please upgrade your plan to continue using the AI assistant.',
+                title: 'Credit Limit Exceeded',
+                message:'You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.',
                 onConfirm: () => setModalConfig({ ...modalConfig, isOpen: false }),
                 confirmText: 'OK',
                 showCancelButton: false,

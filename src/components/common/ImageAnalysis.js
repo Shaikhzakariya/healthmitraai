@@ -222,7 +222,7 @@ const ImageAnalysis = ({ showCustomModal }) => {
 
         // UPDATED: Check token limit before making API call
         if (hasExceededLimit) {
-            showCustomModal("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+            showCustomModal("You have exceeded your AI Credit limit. Please upgrade your plan to use this feature.");
             return;
         }
 

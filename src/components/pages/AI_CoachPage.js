@@ -53,7 +53,7 @@ const AI_CoachPage = ({ showCustomModal }) => {
 
         // UPDATED: Check token limit before making API call
         if (hasExceededLimit) {
-            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+                    showCustomModal("You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.");
             setLoading(false);
             return;
         }

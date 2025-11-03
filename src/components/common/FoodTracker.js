@@ -48,7 +48,7 @@ const FoodTracker = ({ showCustomModal }) => {
         
         // UPDATED: Check token limit before making API call
         if (hasExceededLimit) {
-            showCustomModal("You have exceeded your AI token limit for this period. Please upgrade your plan to continue using this feature.");
+            showCustomModal("You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.");
             return;
         }
 

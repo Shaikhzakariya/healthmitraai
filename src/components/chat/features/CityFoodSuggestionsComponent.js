@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import AppCont from '../../../contexts/AppContext';
 
-const CityFoodSuggestionsComponent = ({ onGoBack }) => {
+const CityFoodSuggestionsComponent = ({ onGoBack,showCustomModal }) => {
     // UPDATED: Get token info and update function from context
     const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppCont);
     const [selectedCity, setSelectedCity] = useState('');
@@ -43,7 +43,7 @@ const CityFoodSuggestionsComponent = ({ onGoBack }) => {
 
         // UPDATED: Check token limit before making API call
         if (hasExceededLimit) {
-            setError("You have exceeded your AI token limit. Please upgrade your plan to use this feature.");
+                showCustomModal("You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.");
             return;
         }
 
