@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { collection, query, where, getDocs, orderBy, addDoc } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
-import { Loader2, Utensils, Lightbulb, ChefHat, PlusCircle, Info, CalendarDays } from 'lucide-react'; // Added CalendarDays
+import { Loader2, Utensils, Lightbulb, ChefHat, PlusCircle, Info, CalendarDays, FileText } from 'lucide-react'; // Added FileText
 import FoodModal from '../common/FoodModal';
 
 const MealPlannerPage = ({ showCustomModal }) => {
@@ -14,17 +14,13 @@ const MealPlannerPage = ({ showCustomModal }) => {
         hasExceededLimit
     } = useContext(AppContext);
 
-    // MODIFIED: Changed from single object to array
     const [mealPlans, setMealPlans] = useState([]); 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [userGoals, setUserGoals] = useState(null);
     const [recentFoods, setRecentFoods] = useState([]);
     const [preferIndianMeals, setPreferIndianMeals] = useState(true);
-
-    // NEW: State for number of plans
     const [numPlans, setNumPlans] = useState(1); 
-
     const [isFoodModalOpen, setIsFoodModalOpen] = useState(false);
     const [mealToLog, setMealToLog] = useState(null);
 
@@ -77,11 +73,10 @@ const MealPlannerPage = ({ showCustomModal }) => {
         fetchPrerequisites();
     }, [db, userId, isAuthenticated]);
 
-    // MODIFIED: This function is significantly updated
     const generateMealPlan = async () => {
         setLoading(true);
         setError(null);
-        setMealPlans([]); // Clear previous plans
+        setMealPlans([]); 
 
         if (hasExceededLimit) {
             showCustomModal("You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.");
@@ -92,7 +87,7 @@ const MealPlannerPage = ({ showCustomModal }) => {
         const calorieTarget = userGoals?.dailyCalories || 2000;
         const carbTarget = userGoals?.dailyCarbs || 250;
 
-        // MODIFIED: Prompt now asks for numPlans
+        // UPDATED: Prompt now asks for a 'note'
         const prompt = `
 You are an AI Meal Planner for a health app in India.
 User's goals: ~${calorieTarget} calories, ~${carbTarget}g carbs per day.
@@ -109,7 +104,8 @@ ${preferIndianMeals
             }
 
 Output a ${numPlans}-day plan. Assign a 'day' number (1, 2, ...) to each plan.
-For each meal: name (bilingual if Indian), calories, carbs.
+For each meal: name (bilingual if Indian), calories, carbs, protein, fat, sugars, and a 'note'.
+The 'note' must explain the portion size estimation (e.g., "Estimate based on 1 bowl dal and 2 rotis.") and add a disclaimer that values are estimates.
 Optional: nameHindi (for tooltip).
 Total should be close to targets for each day.
 
@@ -120,31 +116,34 @@ Example (Indian, 2 days):
   "plans": [
     {
       "day": 1,
-      "breakfast": { "name": "2 Aloo Paratha + Dahi", "nameHindi": "आलू पराठा + दही", "calories": 520, "carbs": 68 },
-      "lunch": { "name": "Rajma Chawal + Salad", "nameHindi": "राजमा चावल + सलाद", "calories": 600, "carbs": 90 },
-      "dinner": { "name": "Paneer Sabzi + 2 Roti", "nameHindi": "पनीर सब्ज़ी + 2 रोटी", "calories": 480, "carbs": 55 },
+      "breakfast": { "name": "2 Aloo Paratha + Dahi", "nameHindi": "आलू पराठा + दही", "calories": 520, "carbs": 68, "protein": 10, "fat": 8, "sugars": 5, "note": "Estimate based on 2 medium parathas and 1 bowl curd. Nutritional values can vary." },
+      "lunch": { "name": "Rajma Chawal + Salad", "nameHindi": "राजमा चावल + सलाद", "calories": 600, "carbs": 90, "protein": 15, "fat": 10, "sugars": 7, "note": "Estimate based on 1 bowl rajma, 1 bowl rice, and salad. Nutritional values are estimates." },
+      "dinner": { "name": "Paneer Sabzi + 2 Roti", "nameHindi": "पनीर सब्ज़ी + 2 रोटी", "calories": 480, "carbs": 55, "protein": 20, "fat": 15, "sugars": 6, "note": "Estimate based on 1 bowl paneer sabzi and 2 rotis. Nutritional values can vary." },
       "summary": "A balanced day with classic Indian comfort food."
     },
     {
       "day": 2,
-      "breakfast": { "name": "Oats Upma + Curd", "nameHindi": "ओट्स उपमा + दही", "calories": 450, "carbs": 60 },
-      "lunch": { "name": "Dal Tadka, Rice, Bhindi", "nameHindi": "दाल तड़का, चावल, भिंडी", "calories": 550, "carbs": 85 },
-      "dinner": { "name": "Chicken Curry + 2 Roti", "nameHindi": "चिकन करी + 2 रोटी", "calories": 520, "carbs": 50 },
-      "summary": "A day focusing on protein and fiber."
+      "breakfast": { "name": "Oats Upma + Curd", "nameHindi": "ओट्स उपमा + दही", "calories": 450, "carbs": 60, "protein": 12, "fat": 10, "sugars": 4, "note": "Estimate based on 1 large bowl of upma. Nutritional values are estimates." },
+      "lunch": { "name": "Dal Tadka, Rice, Bhindi", "nameHindi": "दाल तड़का, चावल, भिंडी", "calories": 550, "carbs": 85, "protein": 14, "fat": 12, "sugars": 5, "note": "Estimate based on 1 bowl dal, 1 bowl rice, and 1 bowl bhindi. Nutritional values can vary." },
+      "dinner": { "name": "Chicken Curry + 2 Roti", "nameHindi": "चिकन करी + 2 रोटी", "calories": 520, "carbs": 50, "protein": 25, "fat": 18, "sugars": 6, "note": "Estimate based on 2 pieces chicken curry and 2 rotis. Nutritional values are estimates." }
     }
   ]
 }
 `;
-        // MODIFIED: Schema now expects an array of plans
+        // UPDATED: 'note' field added to mealSchema
         const mealSchema = {
             type: "OBJECT",
             properties: {
                 "name": { type: "STRING" },
                 "nameHindi": { type: "STRING" },
                 "calories": { type: "NUMBER" },
-                "carbs": { type: "NUMBER" }
+                "carbs": { type: "NUMBER" },
+                "protein": { type: "NUMBER" },
+                "fat": { type: "NUMBER" },
+                "sugars": { type: "NUMBER" },
+                "note": { type: "STRING" }
             },
-            required: ["name", "calories", "carbs"]
+            required: ["name", "calories", "carbs", "protein", "fat", "sugars", "note"]
         };
 
         const planSchema = {
@@ -189,7 +188,6 @@ Example (Indian, 2 days):
 
             if (!jsonString) throw new Error("Empty response from AI.");
 
-            // Token tracking (No change here)
             if (result.usageMetadata && updateUserTokens) {
                 const promptTokens = result.usageMetadata.promptTokenCount || 0;
                 const completionTokens = result.usageMetadata.candidatesTokenCount || 0;
@@ -201,7 +199,6 @@ Example (Indian, 2 days):
 
             const parsed = JSON.parse(jsonString);
             
-            // MODIFIED: Set the array of plans
             setMealPlans(parsed.plans || []); 
             if (!parsed.plans || parsed.plans.length === 0) {
                 throw new Error("AI returned an empty plan list.");
@@ -214,12 +211,16 @@ Example (Indian, 2 days):
         }
     };
 
-    // No changes in modal/logging logic
+    // UPDATED: Now passes 'note' (as 'notes') to the modal
     const handleOpenLogModal = (meal, mealType) => {
         setMealToLog({
             name: meal.name,
             calories: meal.calories,
             carbohydrates: meal.carbs,
+            protein: meal.protein,
+            fat: meal.fat,
+            sugars: meal.sugars,
+            notes: meal.note, // Pass the note from the AI here
             mealType: mealType,
         });
         setIsFoodModalOpen(true);
@@ -246,10 +247,6 @@ Example (Indian, 2 days):
         }
     };
 
-    // REMOVED: Old total calculations are no longer valid here
-    // const totalPlanCalories = ...
-    // const totalPlanCarbs = ...
-
     return (
         <>
             <div className="space-y-6 px-4 py-6 max-w-4xl mx-auto">
@@ -268,9 +265,7 @@ Example (Indian, 2 days):
                     <p className="text-xs text-gray-400 mt-1">Set targets in the 'Goals' page.</p>
                 </div>
 
-                {/* MODIFIED: Grouped controls together */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center p-4 bg-white rounded-lg shadow-sm border">
-                    {/* Indian Meals Toggle */}
                     <div className="flex justify-center md:justify-start items-center gap-2 text-sm">
                         <input
                             type="checkbox"
@@ -284,7 +279,6 @@ Example (Indian, 2 days):
                         </label>
                     </div>
 
-                    {/* NEW: Number of Days Selector */}
                     <div className="flex justify-center md:justify-end items-center gap-2 text-sm">
                         <label htmlFor="num-plans" className="text-gray-700 font-medium">
                             Plan for:
@@ -319,13 +313,12 @@ Example (Indian, 2 days):
                     </div>
                 )}
 
-                {/* MODIFIED: Render logic now maps over the mealPlans array */}
                 {mealPlans.length > 0 && (
                     <div className="space-y-8 animate-fade-in">
                         {mealPlans.map((plan, index) => {
                             const totalPlanCalories = plan.breakfast.calories + plan.lunch.calories + plan.dinner.calories;
                             const totalPlanCarbs = plan.breakfast.carbs + plan.lunch.carbs + plan.dinner.carbs;
-
+                            
                             return (
                                 <div key={index} className="space-y-4 pt-4 border-t border-dashed first:border-t-0">
                                     <h2 className="text-xl font-bold text-green-700 flex items-center justify-center gap-2">
@@ -362,7 +355,6 @@ Example (Indian, 2 days):
                 )}
             </div>
 
-            {/* Modal remains unchanged */}
             {isFoodModalOpen && (
                 <FoodModal
                     isOpen={isFoodModalOpen}
@@ -375,11 +367,11 @@ Example (Indian, 2 days):
     );
 };
 
-// MealCard component remains unchanged
+// UPDATED: MealCard component now displays the note
 const MealCard = ({ meal, type, onLog }) => (
     <div className="bg-white p-4 rounded-lg shadow-sm border hover:shadow transition">
         <div className="flex justify-between items-start">
-            <div className="flex-1">
+            <div className="flex-1 pr-4">
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{type}</p>
                 <div className="flex items-center gap-1 mt-1">
                     <h3 className="font-bold text-lg text-gray-800">{meal.name}</h3>
@@ -393,12 +385,19 @@ const MealCard = ({ meal, type, onLog }) => (
                     )}
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
-                    ~{meal.calories} kcal • ~{meal.carbs}g carbs
+                    ~{meal.calories} kcal • ~{meal.carbs}g carbs • ~{meal.protein}g protein
                 </p>
+                {/* This is the new part, just like your screenshot */}
+                {meal.note && (
+                    <div className="flex items-start gap-1.5 mt-2 text-xs text-gray-500 italic">
+                        <FileText className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                        <p>{meal.note}</p>
+                    </div>
+                )}
             </div>
             <button
                 onClick={onLog}
-                className="flex items-center gap-1 text-sm bg-green-100 text-green-700 font-semibold px-3 py-2 rounded-lg hover:bg-green-200 transition"
+                className="flex-shrink-0 flex items-center gap-1 text-sm bg-green-100 text-green-700 font-semibold px-3 py-2 rounded-lg hover:bg-green-200 transition"
             >
                 <PlusCircle className="w-4 h-4" /> Log
             </button>

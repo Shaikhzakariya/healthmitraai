@@ -30,7 +30,7 @@ const allFeatures = [
 ];
 
 // These are the features that should be hidden from 'Premium'
-const premiumHiddenFeatures = ['food-guide', 'symptom-recommender', 'grocery-list', 'myth-buster'];
+const premiumHiddenFeatures = ['food-guide', 'symptom-recommender', 'grocery-list', 'myth-buster','weather-food','food-lookup','cultural-explorer'];
 
 const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isListening, handleSendMessage, toggleSpeechRecognition, handleTextToSpeech, isPlaying, messagesEndRef, suggestions, handleKeyPress, fact, handleImageUpload, imagePreview, clearImageUpload, onFeatureSelect, activeFeature }) => {
     const [isMenuOpen, setIsMenuOpen] = React.useState(false);

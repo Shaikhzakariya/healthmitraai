@@ -335,21 +335,21 @@ const App = () => {
   { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
   { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
   { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
-  { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
-  { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
   { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
   { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
   { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+  { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
+  { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
 
   ];
 
   const navLinks = allNavLinks.filter(link => {
     if (userPlan === 'Basic') {
-      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage'];
+      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage','CommunityRecipesPage'];
       return !hiddenForBasic.includes(link.page);
     }
     if (userPlan === 'Premium') {
-      const hiddenForPremium = ['hydrationTracker','symptomTracker'];
+      const hiddenForPremium = ['']
       return !hiddenForPremium.includes(link.page);
     }
     return true; 

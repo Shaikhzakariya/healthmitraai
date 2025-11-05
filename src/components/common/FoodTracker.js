@@ -181,7 +181,9 @@ const FoodTracker = ({ showCustomModal }) => {
         const macroData = [
             { name: 'Carbs', value: todayTotals.carbs },
             { name: 'Protein', value: todayTotals.protein },
-            { name: 'Fat', value: todayTotals.fat }
+            { name: 'Fat', value: todayTotals.fat },
+            { name: 'Calorie', value: todayTotals.calories },
+            { name: 'Sugar', value: todayTotals.sugars }
         ].filter(d => d.value > 0);
 
         const sevenDays = Array.from({ length: 7 }, (_, i) => {
@@ -206,7 +208,7 @@ const FoodTracker = ({ showCustomModal }) => {
         return { todayTotals, macroData, weeklyCaloriesData, weeklyCarbsData, groupedEntries };
     }, [foodEntries]); //
 
-    const MACRO_COLORS = ['#3b82f6', '#10b981', '#f59e0b'];
+    const MACRO_COLORS = ['#3b82f6', '#10b981', '#f59e0b','#df29d9ff', '#880bf5ff'];
 
     // --- Render (no change) ---
     return (
@@ -258,7 +260,7 @@ const FoodTracker = ({ showCustomModal }) => {
                             </div>
                         </div>
                         <div className="bg-white p-6 rounded-xl shadow-sm border">
-                            <h3 className="text-lg font-semibold text-gray-700 mb-4">Today's Macros</h3>
+                            <h3 className="text-lg font-semibold text-gray-700 mb-4 text-center">Today's Macros</h3>
                             <div className="h-40">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
@@ -269,10 +271,6 @@ const FoodTracker = ({ showCustomModal }) => {
                                         <Legend iconSize={10} wrapperStyle={{ fontSize: "12px" }} />
                                     </PieChart>
                                 </ResponsiveContainer>
-                            </div>
-                            <div className="text-center mt-4">
-                                <span className="text-3xl font-bold text-gray-800">{Math.round(processedData.todayTotals.calories)}</span>
-                                <span className="text-gray-500"> kcal</span>
                             </div>
                         </div>
                     </div>

@@ -29,16 +29,6 @@ const CHALLENGES_LIST = [
         metric: 'total_count'
     },
     {
-        id: 'SLEEP_3_NIGHTS',
-        title: 'Sleep Tracker',
-        description: 'Log your sleep for 3 nights this week.',
-        goal: 3,
-        iconName: 'Bed',
-        color: 'purple',
-        dataSource: 'sleepEntries',
-        metric: 'unique_days'
-    },
-    {
         id: 'FOOD_5_DAYS',
         title: 'Consistent Eater',
         description: 'Log food entries on 5 different days this week.',
@@ -203,7 +193,6 @@ const ChallengesPage = () => {
                 const collectionsToFetch = [
                     'hydrationEntries',
                     'exerciseEntries',
-                    'sleepEntries',
                     'foodEntries',
                     'symptomEntries'
                 ];
@@ -212,7 +201,7 @@ const ChallengesPage = () => {
                     const path = `users/${userId}/${collectionName}`;
                     let q;
                     
-                    if (['foodEntries', 'exerciseEntries', 'sleepEntries'].includes(collectionName)) {
+                    if (['foodEntries', 'exerciseEntries'].includes(collectionName)) {
                          q = query(collection(db, path), where('date', '>=', sevenDaysAgoDate));
                     } else {
                          q = query(collection(db, path), where('timestamp', '>=', sevenDaysAgoISO));
@@ -555,7 +544,6 @@ const ChallengeCreateModal = ({ isOpen, onClose }) => {
         { value: 'foodEntries', label: 'Food Logs' },
         { value: 'exerciseEntries', label: 'Exercise Logs' },
         { value: 'hydrationEntries', label: 'Hydration Logs' },
-        { value: 'sleepEntries', label: 'Sleep Logs' },
         { value: 'symptomEntries', label: 'Symptom Logs' },
     ];
 
