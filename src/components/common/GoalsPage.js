@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { collection, query, onSnapshot, addDoc, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
-import { Loader2, Trash2, Target, Edit2, PauseCircle, Play, Zap, ArrowUpRight, Trophy, CheckCircle2, X } from 'lucide-react';
+import { Loader2, Trash2, Target, Edit2, PauseCircle, Play, Zap, ArrowUpRight, Trophy, CheckCircle2, X, Info } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area, PieChart, Pie, Cell, Legend } from 'recharts';
 import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
@@ -33,13 +33,14 @@ const GoalsPage = ({ showCustomModal }) => {
 
   const formRef = useRef(null);
 
+  // --- UPDATED: All goals are now lowerIsBetter: true based on user request ---
   const goalTypes = useMemo(() => ({
     avgGlucose: { title: '7-Day Avg Glucose', unit: 'mg/dL', lowerIsBetter: true, description: 'Keep your 7-day average glucose within a healthy range.', recommended: 100 },
     dailyCarbs: { title: 'Daily Carbs', unit: 'g', lowerIsBetter: true, description: 'Track carbs to manage blood sugar.', recommended: 250 },
     dailyCalories: { title: 'Daily Calories', unit: 'kcal', lowerIsBetter: true, description: 'Maintain a balanced calorie intake.', recommended: 2000 },
     dailySugars: { title: 'Daily Sugars', unit: 'g', lowerIsBetter: true, description: 'Limit added sugars for better health.', recommended: 25 },
-    dailyProtein: { title: 'Daily Protein', unit: 'g', lowerIsBetter: false, description: 'Ensure adequate protein intake for muscle health.', recommended: 56 },
-    weeklyExercise: { title: 'Weekly Exercise', unit: 'min', lowerIsBetter: false, description: 'Total exercise minutes per week.', recommended: 150 },
+    dailyProtein: { title: 'Daily Protein', unit: 'g', lowerIsBetter: true, description: 'Set a limit for daily protein.', recommended: 56 },
+    weeklyExercise: { title: 'Weekly Exercise', unit: 'min', lowerIsBetter: true, description: 'Set a limit for weekly exercise.', recommended: 150 },
   }), []);
 
   useEffect(() => {
@@ -194,10 +195,10 @@ const GoalsPage = ({ showCustomModal }) => {
     if (goal.lowerIsBetter) {
       if (currentValue > target) return 100;
       const ratio = currentValue / target;
-      // UPDATED: Removed the Math.max(..., 5) to allow 0%
       return ratio >= 0.95 ? 100 : Math.round(ratio * 100);
     }
 
+    // This block is no longer reachable with current logic but kept for safety
     const ratio = currentValue / target;
     return Math.min(100, Math.round(ratio * 100));
   };
@@ -222,6 +223,7 @@ const GoalsPage = ({ showCustomModal }) => {
       if (current < t) return { key: 'onTrack', label: 'On Track', color: 'bg-amber-50 text-amber-700' };
       return { key: 'exceeded', label: 'Exceeded', color: 'bg-red-50 text-red-700' };
     } else {
+      // This block is no longer reachable with current logic but kept for safety
       if (current >= t && diff <= t * 0.05) return { key: 'completed', label: 'Completed', color: 'bg-green-100 text-green-800' };
       if (current / t >= 0.9) return { key: 'onTrack', label: 'On Track', color: 'bg-amber-50 text-amber-700' };
       return { key: 'below', label: 'Below Target', color: 'bg-red-50 text-red-700' };
@@ -246,8 +248,6 @@ const GoalsPage = ({ showCustomModal }) => {
     return null;
   };
 
-  // ---- UPDATED Summary counts (from GoalsPage.js) ----
-  // ---- UPDATED Summary counts (from GoalsPage.js) ----
   const goalSummary = useMemo(() => {
     const activeGoals = goals.filter(g => g.active);
     const buckets = { completed: 0, onTrack: 0, exceeded: 0, below: 0, paused: 0 };
@@ -260,19 +260,14 @@ const GoalsPage = ({ showCustomModal }) => {
       else if (s.key === 'paused') buckets.paused++;
     });
 
-    // --- FIX ---
-    const total = activeGoals.length; // This is now the correct total (can be 0)
-
-    // Protect against divide-by-zero
+    const total = activeGoals.length;
     const completedPct = total > 0 ? Math.round((buckets.completed / total) * 100) : 0;
     const onTrackPct = total > 0 ? Math.round((buckets.onTrack / total) * 100) : 0;
     const exceededPct = total > 0 ? Math.round((buckets.exceeded / total) * 100) : 0;
-    // --- END FIX ---
 
     return { ...buckets, total, completedPct, onTrackPct, exceededPct };
   }, [goals, data]);
 
-  // ---- UPDATED Pie data (from GoalsPage.js) ----
   const pieData = useMemo(() => {
     const arr = [
       { name: 'Completed', value: goalSummary.completed, color: '#10b981' },
@@ -289,16 +284,13 @@ const GoalsPage = ({ showCustomModal }) => {
   const weeklyProtein = buildTrendData({ type: 'dailyProtein' });
   const weeklyExercise = buildTrendData({ type: 'weeklyExercise' });
 
-  // --- ADDED: Calculations for dashboard cards (from GoalsPage.js) ---
   const sevenDays = getSevenDayWindow();
   const glucoseTrend = sevenDays.map(d => ({ date: d.slice(5), value: (() => { const r = data.glucose.filter(g => g.date === d).map(x => parseFloat(x.value || 0)); return r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length) : null })() }));
 
   const sevenDaysAgo = new Date(); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const recentGlucose = data.glucose.filter(r => new Date(r.date) >= sevenDaysAgo).map(r => parseFloat(r.value) || 0);
   const avgGlucose = recentGlucose.length ? Math.round(recentGlucose.reduce((a, b) => a + b, 0) / recentGlucose.length) : DEFAULT_PLACEHOLDER;
-  // --- END ---
 
-  // CONFIRETTI: Only 3 times per goal
   useEffect(() => {
     goals.forEach(goal => {
       const isNowCompleted = getGoalStatus(goal).key === 'completed';
@@ -306,18 +298,12 @@ const GoalsPage = ({ showCustomModal }) => {
       const completionCount = goal.completionCount || 0;
 
       if (isNowCompleted && !wasCompleted && completionCount < 3) {
-        // Show confetti
         setGoalConfetti(prev => ({ ...prev, [goal.id]: true }));
-
-        // Auto-hide after 4s
         const timer = setTimeout(() => {
           setGoalConfetti(prev => ({ ...prev, [goal.id]: false }));
         }, 4000);
-
-        // Increment completion count in Firestore
         const goalRef = doc(db, `users/${userId}/goals`, goal.id);
         updateDoc(goalRef, { completionCount: (completionCount + 1) });
-
         return () => clearTimeout(timer);
       }
     });
@@ -332,10 +318,10 @@ const GoalsPage = ({ showCustomModal }) => {
       title: goalTypes[newGoalType].title,
       targetValue: parseFloat(newGoalTarget),
       unit: goalTypes[newGoalType].unit,
-      lowerIsBetter: goalTypes[newGoalType].lowerIsBetter,
+      lowerIsBetter: goalTypes[newGoalType].lowerIsBetter, // Will be true for all goals
       active: true,
       createdAt: new Date().toISOString(),
-      completionCount: 0, // NEW: initialize
+      completionCount: 0,
     };
     try {
       await addDoc(collection(db, `users/${userId}/goals`), goal);
@@ -440,7 +426,24 @@ const GoalsPage = ({ showCustomModal }) => {
             <p className="text-sm text-gray-500 mt-1">Track, achieve, and celebrate your health goals.</p>
           </div>
 
-          {/* --- REPLACED: New Dashboard (from GoalsPage.js) --- */}
+          {/* --- UPDATED: Explanation Box --- */}
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-3">
+              <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div>
+                  <h3 className="font-semibold text-blue-800">Why set goals?</h3>
+                  <p className="text-sm text-blue-700 mb-3">
+                      Setting clear goals gives you a target to aim for. It helps your AI Coach understand what you're focusing on, allowing it to provide more relevant insights on how your daily food, exercise, and glucose levels are impacting your progress.
+                  </p>
+                  <h4 className="font-semibold text-blue-800 mt-2">Status Guide:</h4>
+                  <ul className="list-disc list-inside text-sm text-blue-700 space-y-1 mt-1">
+                      <li><strong className='text-red-600'>Exceeded (Red):</strong> You have gone <b>over</b> your set limit.</li>
+                      <li><strong className='text-green-600'>Completed (Green):</strong> You are <b>at (or very close to)</b> your target limit.</li>
+                      <li><strong className='text-amber-600'>On Track (Amber):</strong> You are currently <b>under</b> your target limit.</li>
+                  </ul>
+              </div>
+          </div>
+          {/* --- END: Explanation Box --- */}
+
           {/* Top summary small cards */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4">
             <motion.div whileHover={{ y: -4 }} className="bg-white p-4 rounded-lg shadow-sm flex flex-col items-start">
@@ -626,7 +629,6 @@ const GoalsPage = ({ showCustomModal }) => {
                                   styles={buildStyles({
                                     pathColor: progressColor,
                                     textColor: progressColor,
-                                    // UPDATED: Font size logic from previous chat
                                     textSize: (status.key === 'exceeded' || status.key === 'below' || status.key === 'paused') ? '18px' : '18px'
                                   })}
                                 />
@@ -788,7 +790,7 @@ const ChartCard = ({ title, data, dataKey, color }) => (
       <div className="text-xs text-gray-400">7 days</div>
     </div>
     <div className="h-36 mt-3">
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="1Services-Page/public/index.html">
         <BarChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="date" />
