@@ -790,7 +790,7 @@ const ChartCard = ({ title, data, dataKey, color }) => (
       <div className="text-xs text-gray-400">7 days</div>
     </div>
     <div className="h-36 mt-3">
-      <ResponsiveContainer width="100%" height="1Services-Page/public/index.html">
+      <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="date" />

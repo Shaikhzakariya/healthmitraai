@@ -426,12 +426,12 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
           <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all">
             <Flame className="w-7 h-7 text-blue-600 mb-2" />
             <p className="text-xs sm:text-sm text-gray-600 text-center">Total Calories</p>
-            <p className="text-xl sm:text-2xl font-bold text-blue-900">{caltotalCalories} kcal</p>
+            <p className="text-xl sm:text-2xl font-bold text-blue-900">{Math.round(caltotalCalories)} kcal</p>
           </div>
           <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-cyan-50 to-cyan-100 shadow hover:shadow-md transition-all">
             <Info className="w-7 h-7 text-teal-600 mb-2" />
             <p className="text-xs sm:text-sm text-gray-600 text-center">Total Carbs</p>
-            <p className="text-xl sm:text-2xl font-bold text-teal-900">{caltotalCarbs} g</p>
+            <p className="text-xl sm:text-2xl font-bold text-teal-900">{Math.round(caltotalCarbs)} g</p>
           </div>
           <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-pink-50 to-pink-100 shadow hover:shadow-md transition-all">
             <Candy className="w-7 h-7 text-pink-600 mb-2" />
