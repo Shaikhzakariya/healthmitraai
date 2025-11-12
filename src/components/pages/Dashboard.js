@@ -49,7 +49,7 @@ const StatCard = ({ title, value, unit, icon, color, subtitle }) => {
   };
 
   return (
-    <div className="bg-white/70 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-white/20 transform hover:scale-105 transition-transform duration-300 flex flex-col justify-between min-h-[160px]">
+    <div className="bg-white/70 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-white/20 transform hover:scale-105 transition-transform duration-300 flex flex-col justify-between min-h-[100px]">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-gray-500 font-medium">{title}</p>
@@ -504,11 +504,11 @@ const Dashboard = () => {
 
   // Chart configurations
   const chartConfig = {
-    glucose: {
-      name: "Avg. Glucose",
-      unit: "mg/dL",
-      color: "#3b82f6",
-      icon: <TrendingUp className="w-5 h-5 mr-2" />,
+    calories: {
+      name: "Total Calories",
+      unit: "kcal",
+      color: "#ef4444",
+      icon: <Flame className="w-5 h-5 mr-2" />,
     },
     carbs: {
       name: "Total Carbs",
@@ -516,17 +516,17 @@ const Dashboard = () => {
       color: "#f97316",
       icon: <Utensils className="w-5 h-5 mr-2" />,
     },
-    calories: {
-      name: "Total Calories",
-      unit: "kcal",
-      color: "#ef4444",
-      icon: <Flame className="w-5 h-5 mr-2" />,
-    },
     exercise: {
       name: "Exercise Duration",
       unit: "min",
       color: "#8b5cf6",
       icon: <Activity className="w-5 h-5 mr-2" />,
+    },
+    glucose: {
+      name: "Avg. Glucose",
+      unit: "mg/dL",
+      color: "#3b82f6",
+      icon: <TrendingUp className="w-5 h-5 mr-2" />,
     },
     healthScore: {
       name: "Health Score",

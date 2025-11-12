@@ -38,7 +38,7 @@ import {
 } from "recharts";
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A28BFF", "#FF6384", "#36A2EB", "#FFCE56"];
-
+const DIABETIC_COLORS = ["#f01c9bff", "#845EC2", "#FF9671"];
 const ImageAnalysisHistory = ({ showCustomModal }) => {
   const { db, userId, isAuthenticated } = useContext(AppContext);
   const [analysisHistory, setAnalysisHistory] = useState([]);
@@ -370,7 +370,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-extrabold text-gray-800 mb-6 text-center tracking-tight">
+      <h2 className="text-3xl font-extrabold text-gray-800 mb-6 text-center tracking-tight mt-2">
         🍽️ Your Food Analysis History
       </h2>
 
@@ -422,7 +422,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
           </div>
         </div>
 
-       <div className="grid grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 gap-4 sm:gap-6">
           <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-gradient-to-r from-blue-50 to-blue-100 shadow hover:shadow-md transition-all">
             <Flame className="w-7 h-7 text-blue-600 mb-2" />
             <p className="text-xs sm:text-sm text-gray-600 text-center">Total Calories</p>
@@ -457,62 +457,119 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
             <h4 className="text-sm font-medium mb-2">Sugar Levels Distribution</h4>
             <div style={{ width: "100%", height: 240 }}>
               {pieDataSugar && pieDataSugar.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={pieDataSugar}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      label
-                    >
-                      {pieDataSugar.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <ReTooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieDataSugar}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        label
+                      >
+                        {pieDataSugar.map((entry, index) => (
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={COLORS[index % COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <ReTooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  {/* ✅ Legend below chart */}
+                  <div className="flex justify-center gap-6 mb-4">
+                    {pieDataSugar.map((entry, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <div
+                          style={{
+                            width: "12px",
+                            height: "12px",
+                            borderRadius: "50%",
+                            backgroundColor: COLORS[index % COLORS.length],
+                          }}
+                        ></div>
+                        <span className="text-sm font-medium">
+                          {entry.name} : {entry.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
               ) : (
-                <p className="text-sm text-gray-500">No sugar level data available.</p>
+                <p className="text-sm text-gray-500">
+                  No sugar level data available.
+                </p>
               )}
             </div>
           </div>
           <div>
-            <h4 className="text-sm font-medium mb-2">Diabetic Friendly Distribution</h4>
+            <h4 className="text-sm font-medium mb-2 mt-4">
+              Diabetic Friendly Distribution
+            </h4>
             <div style={{ width: "100%", height: 240 }}>
               {pieDataDiabetic && pieDataDiabetic.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={pieDataDiabetic}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      label
-                    >
-                      {pieDataDiabetic.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <ReTooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieDataDiabetic}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        label
+                      >
+                        {pieDataDiabetic.map((entry, index) => (
+                          
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={DIABETIC_COLORS[index % DIABETIC_COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <ReTooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  {/* ✅ Legend below chart */}
+                  <div className="flex justify-center gap-6 mb-4">
+                    {pieDataDiabetic.map((entry, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <div
+                          style={{
+                            width: "12px",
+                            height: "12px",
+                            borderRadius: "50%",
+                            backgroundColor:
+                              DIABETIC_COLORS[index % DIABETIC_COLORS.length],
+                          }}
+                        ></div>
+                        <span className="text-sm font-medium">
+                          {entry.name} : {entry.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
               ) : (
-                <p className="text-sm text-gray-500">No diabetic friendly data available.</p>
+                <p className="text-sm text-gray-500">
+                  No diabetic friendly data available.
+                </p>
               )}
             </div>
           </div>
+
         </div>
 
         {/* Charts */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
           <div>
-            <h4 className="text-sm font-medium mb-2">Calories per Food Item</h4>
+            <h4 className="text-sm font-medium mb-2 mt-5">Calories per Food Item</h4>
             <div style={{ width: "100%", height: 240 }}>
               {barData && barData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
