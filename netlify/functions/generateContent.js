@@ -4,7 +4,9 @@ export async function handler(event, context) {
   const payload = JSON.parse(event.body);
 
   const apiKey = process.env.LLM_API_KEY; // stored securely in Netlify env
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+  
+  // UPDATED: Use the stable 'gemini-2.5-flash' model ID
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
   try {
     const response = await fetch(apiUrl, {
@@ -14,7 +16,9 @@ export async function handler(event, context) {
     });
 
     if (!response.ok) {
-      return { statusCode: response.status, body: `API error: ${response.status}` };
+      const errorText = await response.text();
+      console.error("Gemini API Error:", errorText);
+      return { statusCode: response.status, body: `API error: ${response.status} - ${errorText}` };
     }
 
     const data = await response.json();
