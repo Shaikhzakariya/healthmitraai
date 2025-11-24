@@ -11,6 +11,8 @@ import WeatherFoodSuggestions from './features/WeatherFoodSuggestions';
 import CulturalFoodExplorer from './features/CulturalFoodExplorer';
 import SymptomRecommender from './features/SymptomRecommender';
 import MythBuster from './features/MythBuster';
+import FridgeForager from './features/FridgeForager';
+import MenuDecoder from './features/MenuDecoder';
 import SmartGroceryList from './features/SmartGroceryList';
 import AnalyzingLoader from './AnalyzingLoader';
 import NutrientFacts from './NutrientFacts';
@@ -26,6 +28,8 @@ const allFeatures = [
     { id: 'cultural-explorer', label: 'Explorer', icon: <Globe className="w-6 h-6" /> },
     { id: 'symptom-recommender', label: 'Symptom Helper', icon: <HeartPulse className="w-6 h-6" /> }, // Royal Only
     { id: 'myth-buster', label: 'Myth Buster', icon: <BookOpen className="w-6 h-6" /> },
+    { id: 'Fridgeforager', label: 'FridgeForager', icon: <BookOpen className="w-6 h-6" /> },
+    { id: 'Menudecoder', label: 'MenuDecoder', icon: <BookOpen className="w-6 h-6" /> },
     { id: 'grocery-list', label: 'Grocery & Prep', icon: <ShoppingCart className="w-6 h-6" /> }, // Royal Only
 ];
 
@@ -75,6 +79,12 @@ const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isList
         }
         if (activeFeature === 'myth-buster') {
             return featureWrapper(<MythBuster onGoBack={() => onFeatureSelect('chat')} />);
+        }
+        if (activeFeature === 'Fridgeforager') {
+            return featureWrapper(<FridgeForager onGoBack={() => onFeatureSelect('chat')} />);
+        }
+        if (activeFeature === 'Menudecoder') {
+            return featureWrapper(<MenuDecoder onGoBack={() => onFeatureSelect('chat')} />);
         }
         if (activeFeature === 'grocery-list') {
             return featureWrapper(<SmartGroceryList onGoBack={() => onFeatureSelect('chat')} />);

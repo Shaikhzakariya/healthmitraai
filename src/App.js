@@ -37,7 +37,8 @@ import {
   Apple, 
   Candy, 
   Drumstick, 
-  Carrot, Images, AlertTriangle, GlassWater
+  Carrot, Images, AlertTriangle, GlassWater,
+  ScanText
 } from "lucide-react";
 import { motion, AnimatePresence } from 'framer-motion'; 
 import { auth, db } from "./firebase/config";
@@ -63,6 +64,7 @@ import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
 import SymptomTracker from "./components/common/SmyptomTracker";
 import HydrationTracker from "./components/common/HydrationTracker";
 import ChallengesPage from "./components/pages/ChallengesPage";
+import LabelDecrypter from "./components/chat/features/LabelDecrypter";
 
 // Theme presets (unchanged)
 const themeColors = [
@@ -338,6 +340,7 @@ const App = () => {
   { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
   { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
   { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+  { page: "Labeldecrypter", label: "LabelDecrypter", icon: <ScanText className="w-5 h-5" /> },
   { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
   { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
 
@@ -345,7 +348,7 @@ const App = () => {
 
   const navLinks = allNavLinks.filter(link => {
     if (userPlan === 'Basic') {
-      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage','CommunityRecipesPage'];
+      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage','CommunityRecipesPage','Labeldecrypter'];
       return !hiddenForBasic.includes(link.page);
     }
     if (userPlan === 'Premium') {
@@ -393,6 +396,7 @@ const App = () => {
       case "symptomTracker": return <SymptomTracker showCustomModal={showCustomModal} />;
       case "hydrationTracker": return <HydrationTracker showCustomModal={showCustomModal} />;
       case "challengesPage": return <ChallengesPage showCustomModal={showCustomModal} />;
+      case "Labeldecrypter": return <LabelDecrypter showCustomModal={showCustomModal} />;
       case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
       case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />; 
       case "contactFeedbackPage": return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
