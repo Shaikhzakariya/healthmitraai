@@ -56,7 +56,7 @@ import ImageAnalysis from "./components/common/ImageAnalysis";
 import ImageAnalysisHistory from "./components/common/ImageAnalysisHistory";
 import GoalsPage from "./components/common/GoalsPage";
 import NutriBotApp from "./components/chat/NutriBotApp";
-import ReportsPage from "./components/pages/ReportsPage";
+// import ReportsPage from "./components/pages/ReportsPage";
 import MedicationTracker from "./components/pages/MedicationTracker/MedicationTracker";
 import MealPlannerPage from "./components/pages/MealPlannerPage";
 import AI_Coach from "./components/pages/AI_CoachPage";
@@ -333,7 +333,7 @@ const App = () => {
   { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
   { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
   { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
-  { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
+  // { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
   { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
   { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
   { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
@@ -386,7 +386,7 @@ const App = () => {
       case "food": return <FoodTracker showCustomModal={showCustomModal} />;
       case "exercise": return <ExerciseTracker showCustomModal={showCustomModal} />;
       case "history": return <HistoryPage showCustomModal={showCustomModal} />;
-      case "reportspage": return <ReportsPage showCustomModal={showCustomModal} />;
+      // case "reportspage": return <ReportsPage showCustomModal={showCustomModal} />;
       case "medicationtracker": return <MedicationTracker showCustomModal={showCustomModal} />;
       case "mealplannerpage": return <MealPlannerPage showCustomModal={showCustomModal} />;
       case "Ai_Coach": return <AI_Coach showCustomModal={showCustomModal} />;

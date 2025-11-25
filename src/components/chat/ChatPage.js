@@ -2,7 +2,7 @@ import React, { useContext, useMemo } from 'react'; // Import useContext and use
 import { 
     MessageSquare, Utensils, Database, Cloudy, Globe, HeartPulse, 
     BookOpen, ShoppingCart, Search, Send, Mic, X, ImageIcon as Image,
-    Menu, Sparkles, Crown, LayoutGrid,PanelLeft, MenuSquare,MenuIcon
+    Menu, Sparkles, Crown, LayoutGrid,PanelLeft, MenuSquare,MenuIcon,Refrigerator,ScrollText 
 } from 'lucide-react';
 import AppContext from '../../contexts/AppContext'; // Import AppContext
 import CityFoodSuggestionsComponent from './features/CityFoodSuggestionsComponent';
@@ -28,8 +28,8 @@ const allFeatures = [
     { id: 'cultural-explorer', label: 'Explorer', icon: <Globe className="w-6 h-6" /> },
     { id: 'symptom-recommender', label: 'Symptom Helper', icon: <HeartPulse className="w-6 h-6" /> }, // Royal Only
     { id: 'myth-buster', label: 'Myth Buster', icon: <BookOpen className="w-6 h-6" /> },
-    { id: 'Fridgeforager', label: 'FridgeForager', icon: <BookOpen className="w-6 h-6" /> },
-    { id: 'Menudecoder', label: 'MenuDecoder', icon: <BookOpen className="w-6 h-6" /> },
+    { id: 'Fridgeforager', label: 'FridgeForager', icon: <Refrigerator className="w-6 h-6" /> },
+    { id: 'Menudecoder', label: 'MenuDecoder', icon: <ScrollText  className="w-6 h-6" /> },
     { id: 'grocery-list', label: 'Grocery & Prep', icon: <ShoppingCart className="w-6 h-6" /> }, // Royal Only
 ];
 
