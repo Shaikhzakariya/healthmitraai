@@ -39,7 +39,12 @@ const LabelDecrypter = ({ onGoBack }) => {
         setError(null);
 
         try {
-            const prompt = "Analyze this nutrition label/ingredients list. 1) Is it healthy? 2) Highlight hidden sugars, harmful additives, or allergens. 3) Give a verdict (Healthy/Moderate/Unhealthy) and why. Keep it concise.";
+            // *** ADVANCED PROMPT FOR DIABETES ***
+            const prompt = `Analyze this nutrition label/ingredients list with a focus on diabetes and general health. 
+1) **Diabetes Impact**: Identify and quantify Total Carbohydrates, Added Sugars, and Fiber. Calculate an estimated **Net Carb** count (Total Carbs - Fiber - Sugar Alcohols, if present). Comment on the **Glycemic Index** (HI/MOD/LOW) risk based on ingredients (e.g., refined grains). 
+2) **Hidden Risks**: Highlight hidden sugars (e.g., dextrose, maltodextrin), harmful additives, or major allergens.
+3) **Verdict**: Give a concise verdict (Diabetes-Friendly/Moderate/Not Recommended) and a brief justification for both general health and diabetes management.`;
+            // **********************************
             
             const payload = {
                 contents: [{

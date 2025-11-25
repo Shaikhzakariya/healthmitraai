@@ -96,11 +96,11 @@ const FridgeForager = ({ onGoBack }) => {
                                     onChange={(e) => setCurrentInput(e.target.value)}
                                     onKeyDown={handleKeyDown}
                                     placeholder="e.g. Eggs, Spinach..."
-                                    className="flex-grow p-3 sm:p-4 rounded-xl bg-gray-700/80 text-white border border-gray-600 focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 text-base"
+                                    className="flex-grow p-2 sm:p-3 rounded-xl bg-gray-700/80 text-white border border-gray-600 focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-400 text-base"
                                 />
                                 <button 
                                     onClick={addIngredient} 
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 sm:px-5 rounded-xl transition-all active:scale-95 shadow-lg flex items-center justify-center"
+                                    className="bg-blue-600 hover:bg-blue-700 text-white sm:px-5 transition-all active:scale-95 shadow-lg flex items-center justify-center"
                                 >
                                     <Plus size={24} />
                                 </button>
