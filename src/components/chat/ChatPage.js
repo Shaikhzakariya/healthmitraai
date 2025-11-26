@@ -260,9 +260,11 @@ const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isList
             </div>
 
             {/* Sidebar Menu */}
+        {/* Sidebar Menu */}
             {isMenuOpen && (
-                <div className="fixed top-0 left-0 h-full w-64 bg-gray-800 transform translate-x-0 transition-transform duration-300 ease-in-out z-50 shadow-2xl">
-                    <div className="flex justify-between items-center p-4 border-b border-purple-700/50">
+                <div className="fixed top-0 left-0 h-full w-64 bg-gray-800 transform translate-x-0 transition-transform duration-300 ease-in-out z-50 shadow-2xl flex flex-col">
+                    {/* Header Section */}
+                    <div className="flex justify-between items-center p-4 border-b border-purple-700/50 flex-shrink-0">
                         <span className="text-white font-bold text-lg">Features</span>
                         <button 
                             onClick={() => setIsMenuOpen(false)} 
@@ -271,7 +273,9 @@ const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isList
                             <X className="w-6 h-6 text-white" />
                         </button>
                     </div>
-                    <div className="flex flex-col space-y-2 p-4 overflow-y-auto custom-scrollbar">
+                    
+                    {/* Scrollable List Section */}
+                    <div className="flex-1 flex flex-col space-y-2 p-4 overflow-y-auto custom-scrollbar min-h-0">
                         {/* UPDATED: Map over 'visibleFeatures' instead of 'allFeatures' */}
                         {visibleFeatures.map(({ id, label, icon }) => (
                             <button
@@ -280,7 +284,7 @@ const ChatPage = ({ messages, input, setInput, isLoading, isSendingImage, isList
                                     onFeatureSelect(id);
                                     setIsMenuOpen(false);
                                 }}
-                                className={`flex items-center space-x-3 p-3 rounded-lg transition-all duration-300 ${
+                                className={`flex items-center space-x-3 p-3 rounded-lg transition-all duration-300 flex-shrink-0 ${
                                     activeFeature === id
                                         ? 'bg-purple-700 text-white'
                                         : 'text-gray-300 hover:bg-gray-700'

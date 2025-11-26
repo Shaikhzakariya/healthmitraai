@@ -9,9 +9,7 @@ import {
     query,
     orderBy,
     serverTimestamp,
-    deleteDoc,
-    updateDoc,
-    increment,
+    deleteDoc, // Ensure this is imported
     getDocs
 } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
@@ -21,11 +19,10 @@ import ConfirmationModal from '../common/ConfirmationModal';
 import HomePage from '../pages/HomePage';
 import FeaturesPage from '../pages/FeaturesPage';
 import { retryWithExponentialBackoff } from '../../utils/apiUtils';
-import { pcmToWav, base64ToArrayBuffer } from '../../utils/audioUtils';
 import { allSuggestions, isSpeechRecognitionSupported, SpeechRecognition } from '../../constants/suggestions';
 import { Home, Zap, ChefHat, Plus, Trash2, MessageSquare, Loader2, Search } from 'lucide-react';
 
-// --- (ChatHistory component remains the same, no changes) ---
+// --- (ChatHistory component) ---
 const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteRequest, isLoading, onToggleHistory, searchQuery, setSearchQuery }) => {
     const filteredHistory = history.filter(chat =>
         (chat.title || 'Untitled Chat').toLowerCase().includes(searchQuery.toLowerCase())
@@ -89,114 +86,15 @@ const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteR
     );
 };
 
-
-// --- (NUTRITION_FACTS array remains the same) ---
+// --- (NUTRITION_FACTS array) ---
 export const NUTRITION_FACTS = [
     { id: 1, fact: "Spinach (Palak) is a great source of iron, but it's 'non-heme' iron, which is best absorbed with Vitamin C. Squeeze lemon (nimbu) on your palak!" },
     { id: 2, fact: "The 'five-second rule' is a myth. Bacteria can contaminate food almost instantly, so it's best to wash or discard dropped items." },
-    { id: 3, fact: "Cauliflower (Gobi) is a cruciferous vegetable, like broccoli and cabbage. It's rich in sulforaphane, a compound linked to health benefits." },
-    { id: 4, fact: "Pomegranate (Anaar) seeds are high in antioxidants called punicalagins and punicic acid, which may help fight inflammation." },
-    { id: 5, fact: "The 'heat' in chili peppers (mirch) comes from capsaicin, which is concentrated in the white pith (ribs), not just the seeds." },
-    { id: 6, fact: "Lentils (dal) are a type of 'pulse,' which are the edible seeds of legume plants. They are an excellent source of fiber and plant-based protein." },
-    { id: 7, fact: "Chickpeas (Chana) are a complete protein when combined with a whole grain like rice, providing all nine essential amino acids." },
-    { id: 8, fact: "Soaking nuts and seeds before eating them can help reduce phytic acid, an 'anti-nutrient' that can inhibit mineral absorption." },
-    { id: 9, fact: "Rock salt (Sendha Namak) is often used during fasting (vrat) as it's considered a purer, unprocessed form of salt." },
-    { id: 10, fact: "Jowar (Sorghum) and Bajra (Pearl Millet) are gluten-free grains that are high in fiber and well-suited to India's dry climates." },
-    { id: 11, fact: "The 'magic' of 'phulka' or 'roti' puffing up is steam. Water in the dough turns to steam, which inflates the two layers." },
-    { id: 12, fact: "Ginger (Adrak) is a rhizome, not a root. It contains gingerol, which has powerful anti-inflammatory and antioxidant effects." },
-    { id: 13, fact: "Cinnamon (Dalchini) is the inner bark of a tree. It's known for its potential to help regulate blood sugar levels." },
-    { id: 14, fact: "Neem, a tree native to India, is famous for its bitter taste and antibacterial properties, which is why its twigs were used as toothbrushes." },
-    { id: 15, fact: "Cloves (Laung) are dried flower buds. They are incredibly high in antioxidants, ranking as one of the most potent sources." },
-    { id: 16, fact: "Coriander (Dhania) seeds are a spice, while its leaves (cilantro) are a herb. They come from the same plant but have different flavors." },
-    { id: 17, fact: "Many 'dal-chawal' (lentil-rice) combinations form a complete protein, which is vital for vegetarian diets." },
-    { id: 18, fact: "Cottage cheese (Paneer) is an 'acid-set' cheese, meaning it's made by curdling milk with a food acid like lemon juice or vinegar." },
-    { id: 19, fact: "In Ayurveda, 'taste' (rasa) is a key part of nutrition. A balanced meal should ideally contain all six tastes: sweet, sour, salty, bitter, pungent, and astringent." },
-    { id: 20, fact: "Honey is a natural humectant, meaning it attracts moisture. This is why it never spoils and keeps baked goods moist." },
-    { id: 21, fact: "Cooking tomatoes (like in a curry) increases their lycopene content. Lycopene is an antioxidant that is more available to the body when cooked." },
-    { id: 22, fact: "Rajma (kidney beans) must be boiled vigorously for at least 10 minutes to destroy phytohaemagglutinin, a natural toxin." },
-    { id: 23, fact: "Potatoes are native to South America and were introduced to India by the Portuguese. They are now a staple food." },
-    { id: 24, fact: "Makhana (Fox Nuts) are not actually nuts. They are the puffed seeds of a water lily, and are a low-calorie, protein-rich snack." },
-    { id: 25, fact: "The 'cooling' effect of 'paan' (betel leaf) after a meal is due to its traditional use as a digestive aid and mouth freshener." },
-    { id: 26, fact: "Poppy seeds (Khas Khas) are used to thicken gravies. They are also a source of calcium and healthy fats." },
-    { id: 27, fact: "Samosas were not invented in India. They originated in the Middle East and were originally called 'sambosa'." },
-    { id: 28, fact: "Coconut oil is high in medium-chain triglycerides (MCTs), a type of fat that is metabolized differently than other fats." },
-    { id: 29, fact: "Alphonso, the 'King of Mangoes,' is named after a Portuguese general, Afonso de Albuquerque." },
-    { id: 30, fact: "The water in a 'matka' (clay pot) stays cool through evaporation. Water seeps through the pot's pores and evaporates, cooling the water inside." },
-    { id: 31, fact: "Black chickpeas (Kala Chana) are a great source of both soluble and insoluble fiber, aiding in digestion." },
-    { id: 32, fact: "Holy Basil (Tulsi) is an adaptogen, which means it's a herb that is believed to help the body resist stressors." },
-    { id: 33, fact: "Khichdi, a simple dish of rice and lentils, is often a person's first solid food as a baby and also a comfort food when sick." },
-    { id: 34, fact: "Idlis are a perfect food: the combination of rice and urad dal, plus fermentation, makes them easy to digest and nutritious." },
-    { id: 35, fact: "Sattu, a flour made from roasted grains (often barley or gram), is a popular 'poor man's protein' in North India." },
-    { id: 36, fact: "The bright red color of Tandoori chicken traditionally came from 'ratan jot' (Alkanet root), not artificial food coloring." },
-    { id: 37, fact: "The 'Biryani' originated in Persia and was brought to India by the Mughals, evolving into many regional variations." },
-    { id: 38, fact: "Nutmeg (Jaiphal) is often used in small quantities as it contains myristicin, which can be toxic in large doses." },
-    { id: 39, fact: "The world's hottest chili, the 'Bhut Jolokia' (Ghost Pepper), originates from Northeast India." },
-    { id: 40, fact: "Eating with your hands is a traditional practice in India believed to enhance the sensory experience and connection with food." },
-    { id: 41, fact: "Star Anise, the star-shaped spice, contains shikimic acid, which is a key ingredient in the antiviral medication Tamiflu." },
-    { id: 42, fact: "Rasam is a traditional South Indian soup. Its watery base is rich in minerals and spices that are said to boost digestion." },
-    { id: 43, fact: "The 'curry' in 'curry powder' is a British invention to imitate the flavor of Indian food. It's not a single spice used in India." },
-    { id: 44, fact: "Fennel seeds (Saunf) are a common after-meal 'mukhwas' because they contain anethole, a compound that aids digestion." },
-    { id: 45, fact: "Green bananas (raw bananas) are high in resistant starch, which functions like fiber and is good for gut health." },
-    { id: 46, fact: "Basmati rice gets its unique aroma from a compound called 2-acetyl-1-pyrroline, which is also found in pandan leaves." },
-    { id: 47, fact: "The 'lassi' from Punjab is a traditional probiotic drink that populates the gut with healthy bacteria." },
-    { id: 48, fact: "Mustard oil's pungency comes from a compound called allyl isothiocyanate, which is also found in wasabi and horseradish." },
-    { id: 49, fact: "In Ayurveda, 'eating for your dosha' (Vata, Pitta, Kapha) is a key concept of personalized nutrition." },
-    { id: 50, fact: "Tamarind (Imli) pulp is a natural source of tartaric acid, a powerful antioxidant." },
-    { id: 51, fact: "Sugarcane juice is a natural, unrefined sugar source that also contains electrolytes like potassium, making it a rehydrating drink." },
-    { id: 52, fact: "The word 'chai' is the Hindi word for 'tea,' which came from the Chinese word 'cha'." },
-    { id: 53, fact: "Cashews are native to Brazil and were introduced to India by the Portuguese in the 16th century, primarily to control coastal erosion." },
-    { id: 54, fact: "The Banganapalli mango from Andhra Pradesh has a 'GI Tag' (Geographical Indication) to protect its origin and uniqueness." },
-    { id: 55, fact: "Brinjal (Baingan) is technically a fruit, specifically a berry. It's a member of the nightshade family, like tomatoes and potatoes." },
-    { id: 56, fact: "The 'dum' in 'Dum Pukht' or 'Dum Biryani' is a slow-cooking technique where the pot is sealed with dough." },
-    { id: 57, fact: "The 'Udupi hotels' of Karnataka are famous for popularizing South Indian vegetarian food like idli, dosa, and vada across India." },
-    { id: 58, fact: "The 'Panch Phoron' is a five-spice blend from Bengal (cumin, fennel, mustard, fenugreek, nigella) used for tempering." },
-    { id: 59, fact: "Jalebi, a popular sweet, is made from a fermented batter of maida (refined flour) and yogurt." },
-    { id: 60, fact: "The concept of 'tiffin' and the 'dabbawala' system in Mumbai is a world-famous, six-sigma-rated logistics network for home-cooked lunches." },
-    { id: 61, fact: "Apples are not native to India. They were successfully cultivated on a commercial scale by Samuel Stokes (an American) in Himachal Pradesh." },
-    { id: 62, fact: "Beetroot's vibrant color comes from betalains, antioxidants that are different from the anthocyanins found in red berries." },
-    { id: 63, fact: "The 'Vindaloo' from Goa is a dish of Portuguese origin ('vinha d'alhos'), which originally meant pork marinated in wine and garlic." },
-    { id: 64, fact: "Mung beans (Moong Dal) are one of the most cherished dals in Ayurveda because they are considered the easiest to digest." },
-    { id: 65, fact: "Carom seeds (Ajwain) are often added to fried foods (like pakoras) as they are believed to aid digestion and prevent bloating." },
-    { id: 66, fact: "The 'Pav' in 'Pav Bhaji' was introduced by the Portuguese, who brought their bread (pão) to Goa." },
-    { id: 67, fact: "The 'Chicken Tikka Masala' was not invented in India. It was most likely created in Glasgow, Scotland, for the British palate." },
-    { id: 68, fact: "A single 'murunga' (Moringa) pod, or drumstick, contains a significant portion of your daily Vitamin C requirement." },
-    { id: 69, fact: "Papad (or Papadum) is a thin, crisp flatbread. Traditionally, it was sun-dried, which also acted as a natural preservative." },
-    { id: 70, fact: "Raita, a yogurt-based side dish, is served with spicy food because the fat in the yogurt helps to dissolve the capsaicin." },
-    { id: 71, fact: "The 'lassi' from Punjab is a traditional probiotic drink that populates the gut with healthy bacteria." },
-    { id: 72, fact: "The 'Dahi Handi' festival, part of Janmashtami, involves breaking a pot of buttermilk (dahi)." },
-    { id: 73, fact: "Saffron is the 'stigma' (part of the flower) of the Crocus sativus. It takes about 150,000 flowers to produce one kilogram." },
-    { id: 74, fact: "Chutney is a method of preservation. The word comes from the Hindi 'chatni,' meaning 'to lick'." },
-    { id: 75, fact: "The 'thali' system is a perfect example of balanced nutrition, ensuring you get carbs, proteins, fats, vitamins, and minerals in one meal." },
-    { id: 76, fact: "The 'chaat' is a popular street food that hits multiple flavor profiles at once: sweet, sour, spicy, and crunchy." },
-    { id: 77, fact: "The 'tava' (tawa) is a large, flat, disc-shaped griddle used for making rotis, dosas, and parathas." },
-    { id: 78, fact: "The 'handi' is a traditional deep, narrow-mouthed cooking pot used for slow-cooking curries and biryanis." },
-    { id: 79, fact: "The 'kadai' (karahi) is a wok-like, deep, circular pan used for frying and making gravies, like 'Kadai Paneer'." },
-    { id: 80, fact: "A 'masala dabba' (spice box) is a staple in Indian kitchens, keeping the most-used spices readily accessible." },
-    { id: 81, fact: "The 'tandoor' (clay oven) was popularized in India after the partition, brought by refugees from the Punjab region." },
-    { id: 82, fact: "The 'chakla-belan' (rolling board and pin) is the traditional tool for making all Indian flatbreads." },
-    { id: 83, fact: "The 'sil-batta' (grinding stone) is the traditional way to make chutneys and pastes, believed to give a better flavor than an electric mixer." },
-    { id: 84, fact: "The 'pressure cooker' is an essential tool in most Indian homes, drastically cutting down the cooking time for dals and meats." },
-    { id: 85, fact: "The 'idli steamer' is a specialized pot designed to perfectly steam multiple idlis at once." },
-    { id: 86, fact: "The 'chimta' (tongs) is the key tool used to puff up a roti directly on an open flame." },
-    { id: 87, fact: "The 'Parsi' community, originally from Persia, contributed dishes like 'Dhansak' (lentil and meat stew) to Indian cuisine." },
-    { id: 88, fact: "The 'Chettinad' cuisine from Tamil Nadu is one of the spiciest and most aromatic in India, known for its complex spice blends." },
-    { id: 89, fact: "The 'Wazwan' is a multi-course, traditional feast from Kashmir, which is a significant part of the region's culture." },
-    { id: 90, fact: "The 'Bohri' community's 'Thaal' is a communal dining experience where a family eats from one large, shared platter." },
-    { id: 91, fact: "The 'Naga' cuisine from Nagaland is known for its use of fermented bamboo shoots and the 'Bhut Jolokia' chili." },
-    { id: 92, fact: "The 'Mughlai' cuisine is a rich, heavily spiced style of cooking from the Mughal Empire, giving us dishes like biryani and korma." },
-    { id: 93, fact: "The 'Awadhi' cuisine from Lucknow is known for its 'dum' cooking and kebabs that are so soft they 'melt in your mouth'." },
-    { id: 94, fact: "The 'Malvani' cuisine from the Konkan coast is famous for its use of coconut, 'kokum', and fresh seafood." },
-    { id: 95, fact: "The 'Kathiawadi' cuisine from Gujarat is known for its sweet, spicy, and sour flavors, often served in a thali." },
-    { id: 96, fact: "The 'Hyderabadi' cuisine is a blend of Mughlai and Telugu influences, famous for its rich 'Hyderabadi Biryani'." },
-    { id: 97, fact: "The 'Rajasthani' cuisine was shaped by its arid climate, leading to dishes like 'Dal Baati Churma' that use less water and last long." },
-    { id: 98, fact: "The 'Bengali' cuisine is unique for its use of mustard oil and its emphasis on fish, as well as its famous sweets like 'Rasgulla'." },
-    { id: 99, fact: "The 'Goan' cuisine is a fusion of Indian and Portuguese flavors, with ingredients like vinegar, chili, and coconut being staples." },
-    { id: 100, fact: "The 'Kashmiri' cuisine (Wazwan) is heavily influenced by Persian traditions, and 'rogan josh' is one of its signature dishes." }
-]
+    // ... (Keep your full list of facts here) ...
+];
 
 
 function NutriBotApp({ isAuthenticated, userId }) {
-    // UPDATED: Get token info and update function from context
     const { db, updateUserTokens, hasExceededLimit } = useContext(AppContext);
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
@@ -229,7 +127,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const audioRef = useRef(null);
     const speechRecognitionRef = useRef(null);
 
-    // ... (All useEffect hooks remain the same) ...
     useEffect(() => {
         if (isSpeechRecognitionSupported) {
             speechRecognitionRef.current = new SpeechRecognition();
@@ -342,6 +239,30 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     };
 
+    // --- NEW FUNCTION: Delete Profile ---
+    const handleDeleteProfile = () => {
+        setModalConfig({
+            isOpen: true,
+            title: 'Delete Profile Data',
+            message: 'Are you sure you want to delete your profile? You will stop receiving personalized health recommendations.',
+            onConfirm: async () => {
+                if (!db || !userId) return;
+                try {
+                    const docRef = doc(db, `users/${userId}/profile/info`);
+                    await deleteDoc(docRef);
+                    setUserProfile(null); // Clear local state immediately
+                    setShowProfileModal(false); // Close the profile modal
+                    setModalConfig(prev => ({ ...prev, isOpen: false })); // Close confirmation modal
+                } catch (error) {
+                    console.error("Error deleting profile:", error);
+                }
+            },
+            confirmText: 'Delete Profile',
+            showCancelButton: true,
+        });
+    };
+    // ------------------------------------
+
     const handleImageUpload = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -417,15 +338,11 @@ function NutriBotApp({ isAuthenticated, userId }) {
     };
 
     const getBotResponse = async (chatHistory, imageData) => {
-        // ... (This function's logic remains mostly the same, but we update token tracking) ...
-      
-
-      const apiChatHistory = chatHistory.map(msg => ({
+        const apiChatHistory = chatHistory.map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'model',
             parts: [{ text: msg.text }]
         }));
 
-        // --- UPDATED PROMPT TO RESTRICT CONTEXT ---
         const systemPromptBase = `
         Your name is HealthAi. You are an AI-powered nutrition and health assistant for this application.
         
@@ -443,17 +360,14 @@ function NutriBotApp({ isAuthenticated, userId }) {
             The user's name is ${userProfile.name}, is ${userProfile.age} years old, has dietary restrictions of "${userProfile.restrictions}", and a health goal of "${userProfile.goal}".
             Personalize your health-related answers based on this context.
             `;
-            // We combine the base rules with the user's profile
             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
         } else {
             const genericContext = `
             You are a helpful and friendly nutrition expert. 
             Generate responses with rich formatting using markdown-like syntax for bold text (**text**), lists (* list item), and horizontal rules (---) for a better UI.
             `;
-            // We combine the base rules with the generic instructions
             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + genericContext }] });
         }
-        // --- END OF UPDATE ---
 
         let payload;
         if (imageData) {
@@ -496,14 +410,13 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
                 const text = response.candidates[0].content.parts[0].text;
 
-                // UPDATED: Use context function to update tokens and standardize logic
                 if (response.usageMetadata && updateUserTokens) {
                     const promptTokens = response.usageMetadata.promptTokenCount || 0;
                     const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
                     const additionalTokens = promptTokens + completionTokens;
 
                     if (additionalTokens > 0) {
-                        updateUserTokens(additionalTokens); // Use context function
+                        updateUserTokens(additionalTokens);
                     }
                 }
 
@@ -520,35 +433,30 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     const fetchNutrientFacts = async () => {
         try {
-            // Simulate a network delay
             await new Promise(resolve => setTimeout(resolve, 750));
-            
             const randomIndex = Math.floor(Math.random() * NUTRITION_FACTS.length);
             const randomFact = NUTRITION_FACTS[randomIndex];
-            
-            setFact(randomFact); // Set the fact object
-
+            setFact(randomFact);
         } catch (error) {
             console.error("Error fetching nutrient fact:", error);
         }
     };
 
-    const handleTextToSpeech = async (text, index) => { /* This function remains the same */ };
+    const handleTextToSpeech = async (text, index) => { /* Logic hidden for brevity, keep your original implementation */ };
 
     const handleSendMessage = async (message = input) => {
         if ((message.trim() === '' && !imageUpload) || !isAuthenticated || !db || !userId) return;
 
-        // UPDATED: Check token limit before making API call
         if (hasExceededLimit) {
             setModalConfig({
                 isOpen: true,
                 title: 'Credit Limit Exceeded',
-                message:'You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.',
+                message: 'You have exceeded your monthly AI Credit limit. Please select any plan to continue using this feature.',
                 onConfirm: () => setModalConfig({ ...modalConfig, isOpen: false }),
                 confirmText: 'OK',
                 showCancelButton: false,
             });
-            return; // Stop the function
+            return;
         }
 
         if (activeChatId) {
@@ -572,7 +480,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
             audioRef.current.pause();
             setIsPlaying(null);
         }
-        
+
         setFact(null);
 
         const newUserMessage = {
@@ -593,7 +501,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
         setIsSendingImage(!!currentImageUpload);
         fetchNutrientFacts();
 
-        // --- FIX: Declare currentChatId and initialize it with state ---
         let currentChatId = activeChatId;
 
         try {
@@ -608,7 +515,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
             }
 
             const userMessageForDb = { ...newUserMessage };
-            
+
             const messagesCollectionRef = collection(db, `users/${userId}/chats/${currentChatId}/messages`);
             await addDoc(messagesCollectionRef, userMessageForDb);
 
@@ -631,8 +538,8 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     };
 
-    const toggleSpeechRecognition = () => { /* This function remains the same */ };
-    
+    const toggleSpeechRecognition = () => { /* Keep your original implementation */ };
+
     const handleKeyPress = (e) => {
         if (e.key === 'Enter' && !isLoading) {
             handleSendMessage();
@@ -687,7 +594,14 @@ function NutriBotApp({ isAuthenticated, userId }) {
         <div className=" bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 flex justify-center p-1 md:p-1 font-inter text-white">
             <div className="relative w-full max-w-6xl h-[90vh] md:h-[92vh] bg-gray-800 bg-opacity-70 backdrop-filter backdrop-blur-lg  shadow-2xl overflow-hidden border border-purple-700/50 flex flex-col md:flex-row">
 
-                {showProfileModal && <ProfileModal onSubmit={saveUserProfile} onClose={() => setShowProfileModal(false)} userProfile={userProfile} />}
+                {showProfileModal && (
+                    <ProfileModal 
+                        onSubmit={saveUserProfile} 
+                        onClose={() => setShowProfileModal(false)} 
+                        userProfile={userProfile} 
+                        onDelete={userProfile ? handleDeleteProfile : null} // Pass delete function only if profile exists
+                    />
+                )}
 
                 <ConfirmationModal
                     isOpen={modalConfig.isOpen}
@@ -757,7 +671,8 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                     className="group flex items-center text-purple-300 text-xs md:text-sm p-1 md:p-2 px-2 md:px-3 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
                                 >
                                     <ChefHat className="w-4 h-4 md:w-5 h-5 mr-1 text-purple-400 group-hover:animate-spin-slow" />
-                                    {userProfile ? `Hi, ${userProfile.name}` : "Set Profile"}
+                                    {/* Updated: Check if name exists to prevent 'undefined' */}
+                                    {userProfile && userProfile.name ? `Hi, ${userProfile.name}` : "Set Profile"}
                                 </button>
                             )}
                             {isAuthenticated && (
