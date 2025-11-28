@@ -122,7 +122,7 @@ const Dashboard = () => {
 
   const [allEntries, setAllEntries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeChart, setActiveChart] = useState("glucose");
+  const [activeChart, setActiveChart] = useState("calories");
 
   const today = new Date();
   const lastWeek = new Date(today);
