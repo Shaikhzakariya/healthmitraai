@@ -16,7 +16,7 @@ import {
   Search,
   Calendar,
   Download,
-  CheckCircle2 // Added icon for goal status
+  CheckCircle2
 } from "lucide-react";
 import { format, parseISO, startOfToday, endOfToday, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns";
 
@@ -39,13 +39,14 @@ import {
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#A28BFF", "#FF6384", "#36A2EB", "#FFCE56"];
 const DIABETIC_COLORS = ["#f01c9bff", "#845EC2", "#FF9671"];
+
 const ImageAnalysisHistory = ({ showCustomModal }) => {
   const { db, userId, isAuthenticated } = useContext(AppContext);
   const [analysisHistory, setAnalysisHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedCard, setExpandedCard] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [dateFilter, setDateFilter] = useState("all"); // "all", "today", "week", "month"
+  const [dateFilter, setDateFilter] = useState("all");
   const [exportFormat, setExportFormat] = useState("csv");
 
   useEffect(() => {
@@ -86,7 +87,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
   const filteredHistory = useMemo(() => {
     let filtered = analysisHistory;
 
-    // Apply date filter
     const now = new Date();
     if (dateFilter === "today") {
       const start = startOfToday();
@@ -102,7 +102,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       filtered = filtered.filter(entry => new Date(entry.timestamp) >= start && new Date(entry.timestamp) <= end);
     }
 
-    // Apply search
     if (searchTerm) {
       const lowerSearch = searchTerm.toLowerCase();
       filtered = filtered.filter(entry =>
@@ -116,8 +115,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
   }, [analysisHistory, dateFilter, searchTerm]);
 
   const {
-    totalCalories,
-    totalCarbs,
     caltotalCalories,
     caltotalCarbs,
     overallSugarLevel,
@@ -176,7 +173,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       accumulator.dayMapcarbs[dateKey] = (accumulator.dayMapcarbs[dateKey] || 0) + entryCarbs;
     });
 
-    // Overall sugar level based on average
     let determinedSugarLevel = "N/A";
     if (accumulator.sugarLevels.length > 0) {
       const levelToNumber = { low: 1, medium: 2, high: 3 };
@@ -193,7 +189,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       }
     }
 
-    // Pie data for sugar
     const sugarCounts = accumulator.sugarLevels.reduce((acc, level) => {
       acc[level] = (acc[level] || 0) + 1;
       return acc;
@@ -203,7 +198,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       value: sugarCounts[k]
     }));
 
-    // Pie data for diabetic friendly
     const diabeticCounts = accumulator.diabeticLevels.reduce((acc, level) => {
       acc[level] = (acc[level] || 0) + 1;
       return acc;
@@ -235,8 +229,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
     const averageCarbs = accumulator.numItems > 0 ? accumulator.caltotalCarbs / accumulator.numItems : 0;
 
     return {
-      totalCalories: accumulator.totalCalories,
-      totalCarbs: accumulator.totalCarbs,
       caltotalCalories: accumulator.caltotalCalories,
       caltotalCarbs: accumulator.caltotalCarbs,
       overallSugarLevel: determinedSugarLevel,
@@ -306,6 +298,33 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
     setExpandedCard((prevId) => (prevId === id ? null : id));
   };
 
+  // --- UPDATED FUNCTION: Smart Title Generation (Prioritizing Indian Names) ---
+  const getDisplayTitle = (entry) => {
+    if (!entry.foodItems || entry.foodItems.length === 0) {
+      return entry.title || "Food Analysis";
+    }
+
+    // If only one item, prefer Indian name as primary: "Jeera Rice (Cumin Rice)"
+    if (entry.foodItems.length === 1) {
+      const item = entry.foodItems[0];
+      return item.indianName 
+        ? `${item.indianName} (${item.foodItem})` 
+        : item.foodItem;
+    }
+
+    // For lists, map to Indian name if available, else fallback to foodItem
+    const names = entry.foodItems.map(item => item.indianName || item.foodItem);
+    
+    // If 3 or fewer items, show them all
+    if (names.length <= 3) {
+      return names.join(", ");
+    }
+    
+    // If more than 3, show first 2 and the count of remaining
+    return `${names.slice(0, 2).join(", ")} + ${names.length - 2} more`;
+  };
+  // --------------------------------------------------------------------------
+
   const groupedHistory = useMemo(() => {
     const groups = {};
     filteredHistory.forEach(entry => {
@@ -348,7 +367,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
       link.click();
       URL.revokeObjectURL(url);
     }
-    // Add JSON export if needed
   };
 
   if (!isAuthenticated) {
@@ -374,7 +392,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         🍽️ Your Food Analysis History
       </h2>
 
-      {/* Filters and Search */}
       <div className="bg-white p-4 rounded-2xl shadow-lg mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="flex items-center gap-4 w-full md:w-auto">
           <div className="relative flex-1">
@@ -410,7 +427,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
         </button>
       </div>
 
-      {/* Nutrition Summary Dashboard For Your Amount */}
       <div className="bg-white p-6 rounded-2xl shadow-lg mb-6">
         <h3 className="text-2xl font-bold text-gray-800 mb-4">Summary For Your Amount</h3>
 
@@ -450,8 +466,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
           </div>
         </div>
 
-
-        {/* Pie Charts for Distributions */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
           <div>
             <h4 className="text-sm font-medium mb-2">Sugar Levels Distribution</h4>
@@ -479,8 +493,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                       <ReTooltip />
                     </PieChart>
                   </ResponsiveContainer>
-
-                  {/* ✅ Legend below chart */}
                   <div className="flex justify-center gap-6 mb-4">
                     {pieDataSugar.map((entry, index) => (
                       <div key={index} className="flex items-center gap-2">
@@ -525,7 +537,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                         label
                       >
                         {pieDataDiabetic.map((entry, index) => (
-                          
                           <Cell
                             key={`cell-${index}`}
                             fill={DIABETIC_COLORS[index % DIABETIC_COLORS.length]}
@@ -535,8 +546,6 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                       <ReTooltip />
                     </PieChart>
                   </ResponsiveContainer>
-
-                  {/* ✅ Legend below chart */}
                   <div className="flex justify-center gap-6 mb-4">
                     {pieDataDiabetic.map((entry, index) => (
                       <div key={index} className="flex items-center gap-2">
@@ -563,10 +572,8 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
               )}
             </div>
           </div>
-
         </div>
 
-        {/* Charts */}
         <div className="mt-6 grid md:grid-cols-2 gap-6">
           <div>
             <h4 className="text-sm font-medium mb-2 mt-5">Calories per Food Item</h4>
@@ -680,22 +687,23 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                 >
                   <div className="flex justify-between items-start">
                     <div>
-                      <h3 className="text-xl font-bold text-blue-900 flex items-center gap-2">
+                      {/* === UPDATED TITLE RENDERING === */}
+                      <h5 className="font-bold text-blue-900 flex items-center gap-2">
                         <Utensils className="w-5 h-5 text-blue-600" />
-                        {entry.title || "Food Analysis"}
-                      </h3>
+                        {getDisplayTitle(entry)}
+                      </h5>
+                      {/* ================================= */}
+
                       <div className="flex items-center text-sm text-gray-500 mt-1">
                         <Clock className="w-4 h-4 mr-1" />
                         {format(new Date(entry.timestamp), "PPp")}
                       </div>
-                      {/* === MODIFICATION START === */}
                       {entry.goal_selected && (
                         <div className="flex items-center text-xs font-medium text-green-800 bg-green-100 px-2 py-1 rounded-full mt-2 w-fit">
                           <CheckCircle2 className="w-4 h-4 mr-1.5" />
                           <span>Applied to Goals</span>
                         </div>
                       )}
-                      {/* === MODIFICATION END === */}
                     </div>
                     <button
                       onClick={() => handleDelete(entry.id)}
@@ -734,6 +742,12 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                             <p className="font-semibold text-gray-800 flex items-center gap-2 mb-3">
                               <Utensils className="w-4 h-4 text-blue-500" />
                               {item.foodItem}
+                              {/* Include Indian Name */}
+                              {item.indianName && (
+                                <span className="text-gray-500 font-normal text-sm">
+                                  ({item.indianName})
+                                </span>
+                              )}
                             </p>
 
                             <div className="mb-3">
