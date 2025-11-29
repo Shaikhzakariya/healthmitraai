@@ -84,7 +84,7 @@ const LabelDecrypter = ({ onGoBack }) => {
         <div className="flex flex-col h-full bg-transparent">
              {/* Header */}
              <div className="flex items-center justify-center relative border-b border-purple-700/50 p-4 pb-2">
-                <h2 className=" text-lg sm:text-xl font-semibold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 flex items-center gap-2">
+                <h2 className=" text-lg sm:text-xl font-semibold text-black-700 text-base flex items-center gap-2">
                     <ScanBarcode size={20} className="sm:w-6 sm:h-6" /> <span className="leading-none">Label Decrypter</span>
 
                 </h2>
@@ -99,7 +99,7 @@ const LabelDecrypter = ({ onGoBack }) => {
                         <div className={`
                             relative w-full max-w-md p-1 
                             rounded-3xl transition-all duration-300
-                            ${preview ? 'bg-transparent border-0' : 'bg-gradient-to-br from-pink-700 to-purple-800 border-2 border-dashed border-gray-600 hover:border-orange-500'}
+                            ${preview ? 'bg-transparent border-0' : 'bg-gradient-to-br from-#FFF0ED to-black-300 border-2 border-dashed border-gray-600 hover:border-orange-500'}
                         `}>
                             {preview ? (
                                 <div className="relative group">
@@ -118,9 +118,9 @@ const LabelDecrypter = ({ onGoBack }) => {
                             ) : (
                                 <label className="flex flex-col items-center justify-center py-12 px-4 cursor-pointer active:scale-[0.98] transition-transform">
                                     <div className="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center mb-4 shadow-inner">
-                                        <Camera className="w-8 h-8 text-orange-400" />
+                                        <Camera className="w-8 h-8 text-white" />
                                     </div>
-                                    <span className="text-gray-200 text-base ">Upload Label Photo</span>
+                                    <span className="text-black-700 text-base ">Upload Label Photo</span>
                                     <span className="text-gray-400 text-sm mt-2">Take a photo or choose from gallery</span>
                                     <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
                                 </label>
@@ -136,8 +136,8 @@ const LabelDecrypter = ({ onGoBack }) => {
                                 flex items-center justify-center gap-2 text-base
                                 transition-all duration-300 transform active:scale-[0.98]
                                 ${image 
-                                    ? 'bg-gradient-to-r from-orange-600 to-red-600 text-white hover:shadow-orange-500/25' 
-                                    : 'bg-pink-700 text-gray-500 cursor-not-allowed opacity-50'}
+                                    ? 'bg-gradient-to-r from-blue-600 to-blue-600 text-white hover:shadow-orange-500/25' 
+                                    : 'bg-blue-700 text-white cursor-not-allowed opacity-70'}
                             `}
                         >
                             <ScanBarcode size={24} />
