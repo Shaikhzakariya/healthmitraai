@@ -18,7 +18,7 @@ const HydrationTracker = () => {
     const todayDateStr = format(new Date(), 'yyyy-MM-dd');
     const goalDocRef = useMemo(() => {
         if (!db || !userId) return null;
-        return doc(db, `users/${userId}/appSettings/hydration`);
+        return doc(db, `users/${userId}/hydration`);
     }, [db, userId]);
 
     // --- Fetch Goal and Today's Logs ---

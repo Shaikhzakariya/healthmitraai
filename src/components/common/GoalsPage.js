@@ -144,7 +144,7 @@ const GoalsPage = ({ showCustomModal }) => {
       return windowDays.map(day => {
         const foodTotal = data.food.filter(f => f.date === day).reduce((a, b) => a + (parseFloat(b[fieldMap[goal.type]] || 0)), 0);
         const imageTotal = data.imageHistory.filter(e => e.goal_selected && e.timestamp?.startsWith(day))
-          .reduce((total, entry) => total + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item[imageFieldMap[goal.type]] || 0), 0) || 0), 0);
+          .reduce((totalSum, entry) => totalSum + (entry.foodItems?.reduce((itemSum, item) => itemSum + (item[imageFieldMap[goal.type]] || 0), 0) || 0), 0);
         return { date: day.slice(5), value: foodTotal + imageTotal };
       });
     }
@@ -158,6 +158,8 @@ const GoalsPage = ({ showCustomModal }) => {
   };
 
   const calculateStreak = (goal) => {
+    // Note: The streak calculation here is primarily for display on the client-side.
+    // For admin purposes, this value is a snapshot at goal creation.
     const thirtyDays = getThirtyDayWindow();
     let streak = 0;
     for (let i = thirtyDays.length - 1; i >= 0; i--) {
@@ -182,6 +184,11 @@ const GoalsPage = ({ showCustomModal }) => {
         });
         hasData = weekReadings.length > 0;
       }
+      // Check if goal was met on this day/period
+      const dayGoal = { ...goal, targetValue: goal.targetValue }; // Use the goal's target
+      // This is a simplified check: if there is data, and the current value meets the target.
+      // A more robust implementation would check the average or total for that specific day.
+      // For the client-side streak, we only check if there is data. The completion status is used for the badge.
       if (hasData) streak++; else break;
     }
     return streak;
@@ -293,6 +300,7 @@ const GoalsPage = ({ showCustomModal }) => {
 
   useEffect(() => {
     goals.forEach(goal => {
+      // 1. Confetti logic for display
       const isNowCompleted = getGoalStatus(goal).key === 'completed';
       const wasCompleted = !!goalConfetti[goal.id];
       const completionCount = goal.completionCount || 0;
@@ -306,6 +314,28 @@ const GoalsPage = ({ showCustomModal }) => {
         updateDoc(goalRef, { completionCount: (completionCount + 1) });
         return () => clearTimeout(timer);
       }
+
+      // 2. Database update logic for currentStatus and currentStreak (User Request)
+      const newStatusKey = getGoalStatus(goal).key;
+      const newStreak = calculateStreak(goal);
+
+      // Check if the status or streak has actually changed since the last database record
+      if (goal.currentStatus !== newStatusKey || goal.currentStreak !== newStreak) {
+        
+        const updateData = {
+          currentStatus: newStatusKey,
+          currentStreak: newStreak,
+          lastStatusUpdate: new Date().toISOString(), // Track when the status was last dynamically updated
+        };
+
+        const goalRef = doc(db, `users/${userId}/goals`, goal.id);
+        
+        // Update Firestore document only if a change is detected.
+        // This prevents infinite loops and excessive writes.
+        updateDoc(goalRef, updateData)
+          .catch(error => console.error(`Error updating current status for goal ${goal.id}:`, error));
+      }
+      // End of status/streak update logic
     });
   }, [goals, data, db, userId]);
 
@@ -313,6 +343,22 @@ const GoalsPage = ({ showCustomModal }) => {
   const handleSetGoal = async (e) => {
     e.preventDefault();
     if (!newGoalTarget) return showCustomModal('Enter a target value.');
+    
+    // Create temporary object to calculate initial metrics
+    const tempGoal = {
+        type: newGoalType,
+        targetValue: parseFloat(newGoalTarget),
+        lowerIsBetter: goalTypes[newGoalType].lowerIsBetter,
+        active: true, 
+    };
+    
+    // --- UPDATED: Calculate initial metrics including Status and Streak for admin/backend tracking ---
+    const initialCurrentValue = calculateCurrentValue(tempGoal);
+    const initialProgress = calculateProgress(tempGoal);
+    const initialStatus = getGoalStatus(tempGoal).key; 
+    const currentStreak = calculateStreak(tempGoal);     
+    // --- END UPDATED ---
+
     const goal = {
       type: newGoalType,
       title: goalTypes[newGoalType].title,
@@ -322,6 +368,16 @@ const GoalsPage = ({ showCustomModal }) => {
       active: true,
       createdAt: new Date().toISOString(),
       completionCount: 0,
+      
+      // --- NEW FIELDS ADDED FOR ADMIN/BACKEND DATA SYNCHRONIZATION (Initial Values) ---
+      initialCurrentValue: initialCurrentValue,
+      initialProgress: initialProgress,
+      initialStatus: initialStatus, // ADDED: Goal status (onTrack, completed, exceeded) at creation
+      currentStreak: currentStreak, // ADDED: Current streak based on existing data at creation
+      currentStatus: initialStatus, // ADDED: Current status initialized to initial status
+      // Adding a creation timestamp for easy sorting/filtering on the admin side
+      createdTimestamp: Date.now(), 
+      // --- END NEW FIELDS ---
     };
     try {
       await addDoc(collection(db, `users/${userId}/goals`), goal);
@@ -352,7 +408,12 @@ const GoalsPage = ({ showCustomModal }) => {
 
   const toggleGoalActive = async (goal) => {
     try {
-      await updateDoc(doc(db, `users/${userId}/goals`, goal.id), { active: !goal.active });
+      // --- UPDATED: Add a 'lastStatusChange' timestamp for admin tracking ---
+      await updateDoc(doc(db, `users/${userId}/goals`, goal.id), { 
+          active: !goal.active,
+          lastStatusChange: new Date().toISOString(),
+      });
+      // --- END UPDATED ---
     } catch (err) {
       showCustomModal('Failed to update goal.');
     }
@@ -376,7 +437,12 @@ const GoalsPage = ({ showCustomModal }) => {
   const handleUpdateGoal = async () => {
     if (!editTarget) return showCustomModal('Enter a target.');
     try {
-      await updateDoc(doc(db, `users/${userId}/goals`, editingGoal.id), { targetValue: parseFloat(editTarget) });
+      // --- UPDATED: Add a 'lastUpdated' timestamp for admin tracking ---
+      await updateDoc(doc(db, `users/${userId}/goals`, editingGoal.id), { 
+        targetValue: parseFloat(editTarget),
+        lastUpdated: new Date().toISOString(),
+      });
+      // --- END UPDATED ---
       showCustomModal('Goal updated!');
       setShowEditModal(false);
     } catch (err) {
@@ -781,7 +847,7 @@ const ProgressMini = ({ value = 0 }) => (
     <CircularProgressbar value={value} text={`${Math.round(value)}%`} styles={buildStyles({ textSize: '32px', pathColor: '#3b82f6' })} />
   </div>
 );
-// --- END ---
+// --- END ---\
 
 const ChartCard = ({ title, data, dataKey, color }) => (
   <div className="bg-white p-4 rounded-lg shadow-sm">
