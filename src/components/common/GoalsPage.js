@@ -315,16 +315,20 @@ const GoalsPage = ({ showCustomModal }) => {
         return () => clearTimeout(timer);
       }
 
-      // 2. Database update logic for currentStatus and currentStreak (User Request)
+      // 2. Database update logic for currentStatus, currentStreak, AND currentValue (User Request & Fix)
       const newStatusKey = getGoalStatus(goal).key;
       const newStreak = calculateStreak(goal);
+      // *** FIX: Calculate current value for DB persistence ***
+      const newCurrentValue = calculateCurrentValue(goal).toFixed(1); 
 
-      // Check if the status or streak has actually changed since the last database record
-      if (goal.currentStatus !== newStatusKey || goal.currentStreak !== newStreak) {
+      // Check if the status, streak, or current value has actually changed since the last database record
+      if (goal.currentStatus !== newStatusKey || goal.currentStreak !== newStreak || goal.currentValue !== newCurrentValue) {
         
         const updateData = {
           currentStatus: newStatusKey,
           currentStreak: newStreak,
+          // *** FIX: Persist the current value in the database ***
+          currentValue: newCurrentValue, 
           lastStatusUpdate: new Date().toISOString(), // Track when the status was last dynamically updated
         };
 
@@ -353,7 +357,7 @@ const GoalsPage = ({ showCustomModal }) => {
     };
     
     // --- UPDATED: Calculate initial metrics including Status and Streak for admin/backend tracking ---
-    const initialCurrentValue = calculateCurrentValue(tempGoal);
+    const initialCurrentValue = calculateCurrentValue(tempGoal).toFixed(1); // FIX: Added .toFixed(1)
     const initialProgress = calculateProgress(tempGoal);
     const initialStatus = getGoalStatus(tempGoal).key; 
     const currentStreak = calculateStreak(tempGoal);     
@@ -375,6 +379,7 @@ const GoalsPage = ({ showCustomModal }) => {
       initialStatus: initialStatus, // ADDED: Goal status (onTrack, completed, exceeded) at creation
       currentStreak: currentStreak, // ADDED: Current streak based on existing data at creation
       currentStatus: initialStatus, // ADDED: Current status initialized to initial status
+      currentValue: initialCurrentValue, // FIX: Initialize current value
       // Adding a creation timestamp for easy sorting/filtering on the admin side
       createdTimestamp: Date.now(), 
       // --- END NEW FIELDS ---
@@ -502,9 +507,9 @@ const GoalsPage = ({ showCustomModal }) => {
                   </p>
                   <h4 className="font-semibold text-blue-800 mt-2">Status Guide:</h4>
                   <ul className="list-disc list-inside text-sm text-blue-700 space-y-1 mt-1">
-                      <li><strong className='text-red-600'>Exceeded (Red):</strong> You have gone <b>over</b> your set limit.</li>
-                      <li><strong className='text-green-600'>Completed (Green):</strong> You are <b>at (or very close to)</b> your target limit.</li>
-                      <li><strong className='text-amber-600'>On Track (Amber):</strong> You are currently <b>under</b> your target limit.</li>
+                      <li><strong className='text-red-600'>Exceeded (Red):</strong> You have gone **over** your set limit.</li>
+                      <li><strong className='text-green-600'>Completed (Green):</strong> You are **at (or very close to)** your target limit.</li>
+                      <li><strong className='text-amber-600'>On Track (Amber):</strong> You are currently **under** your target limit.</li>
                   </ul>
               </div>
           </div>
