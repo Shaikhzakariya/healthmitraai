@@ -505,7 +505,7 @@ const ImageAnalysisHistory = ({ showCustomModal }) => {
                           }}
                         ></div>
                         <span className="text-sm font-medium">
-                          {entry.name} : {entry.value}
+                          {entry.name}
                         </span>
                       </div>
                     ))}

@@ -311,10 +311,10 @@ const HistoryPage = ({ showCustomModal }) => {
         }
 
         kpis.totalCarbs = data.filter(e => e.dataType === 'food').reduce((sum, e) => sum + (e.carbohydrates || 0), 0)
-                         + data.filter(e => e.dataType === 'imageScans' && e.goal_selected).reduce((sum, e) => sum + e.foodItems.reduce((isum, i) => isum + (i.calculated_carbs || 0), 0), 0);
+                         + data.filter(e => e.dataType === 'imageScans').reduce((sum, e) => sum + e.foodItems.reduce((isum, i) => isum + (i.calculated_carbs || 0), 0), 0);
         
         kpis.totalCalories = data.filter(e => e.dataType === 'food').reduce((sum, e) => sum + (e.calories || 0), 0)
-                         + data.filter(e => e.dataType === 'imageScans' && e.goal_selected).reduce((sum, e) => sum + e.foodItems.reduce((isum, i) => isum + (i.calculated_calories || 0), 0), 0);
+                         + data.filter(e => e.dataType === 'imageScans').reduce((sum, e) => sum + e.foodItems.reduce((isum, i) => isum + (i.calculated_calories || 0), 0), 0);
 
         kpis.totalExercise = data.filter(e => e.dataType === 'exercise').reduce((sum, e) => sum + (e.duration || 0), 0);
         kpis.totalHydration = data.filter(e => e.dataType === 'hydration').reduce((sum, e) => sum + (e.amount || 0), 0);
@@ -330,7 +330,7 @@ const HistoryPage = ({ showCustomModal }) => {
             } else if (entry.dataType === 'food') {
                 dailyData[date].calories += (entry.calories || 0);
                 dailyData[date].carbs += (entry.carbohydrates || 0);
-            } else if (entry.dataType === 'imageScans' && entry.goal_selected) {
+            } else if (entry.dataType === 'imageScans') {
                 dailyData[date].calories += entry.foodItems.reduce((isum, i) => isum + (i.calculated_calories || 0), 0);
                 dailyData[date].carbs += entry.foodItems.reduce((isum, i) => isum + (i.calculated_carbs || 0), 0);
             } else if (entry.dataType === 'exercise') {
