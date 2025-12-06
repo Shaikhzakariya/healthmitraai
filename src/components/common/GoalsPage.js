@@ -411,18 +411,23 @@ const GoalsPage = ({ showCustomModal }) => {
     });
   };
 
-  const toggleGoalActive = async (goal) => {
-    try {
-      // --- UPDATED: Add a 'lastStatusChange' timestamp for admin tracking ---
-      await updateDoc(doc(db, `users/${userId}/goals`, goal.id), { 
-          active: !goal.active,
-          lastStatusChange: new Date().toISOString(),
-      });
-      // --- END UPDATED ---
-    } catch (err) {
-      showCustomModal('Failed to update goal.');
-    }
-  };
+const toggleGoalActive = async (goal) => {
+  try {
+    const newActiveState = !goal.active;
+
+    await updateDoc(doc(db, `users/${userId}/goals`, goal.id), { 
+      active: newActiveState,
+      lastStatusChange: new Date().toISOString(),  // Track when goal was paused/resumed
+      // Optional: Reset status when reactivating
+      currentStatus: newActiveState ? "onTrack" : goal.currentStatus,
+    });
+
+    showCustomModal(newActiveState ? 'Goal resumed!' : 'Goal paused.');
+  } catch (err) {
+    showCustomModal('Failed to update goal.');
+  }
+};
+
 
   const openEditModal = (goal) => {
     setEditingGoal(goal);
