@@ -40,7 +40,7 @@ const FoodTracker = ({ showCustomModal }) => {
         return () => unsubscribe();
     }, [db, userId, isAuthenticated, showCustomModal]);
 
-    // --- AI Quick Add ---
+    // --- AI Quick Add (UPDATED) ---
     const handleAiSubmit = async () => {
         if (!aiQuery.trim()) {
             showCustomModal("Please enter a food description."); return;
@@ -97,7 +97,15 @@ const FoodTracker = ({ showCustomModal }) => {
             if (!jsonString) throw new Error("Empty response from AI.");
 
             const parsedData = JSON.parse(jsonString);
-            setEditingEntry(parsedData);
+            
+            // --- FIX FOR BLANK CARBS ---
+            // Ensure carbs is a number, defaulting to 0 if null/undefined/non-numeric.
+            const cleanData = {
+                ...parsedData,
+                carbohydrates: parseFloat(parsedData.carbohydrates) || 0,
+            };
+            
+            setEditingEntry(cleanData); // Pass cleaned data to modal
             setIsModalOpen(true);
             setAiQuery('');
         } catch (err) {
@@ -109,13 +117,15 @@ const FoodTracker = ({ showCustomModal }) => {
     };
 
     const handleSubmit = async (data) => {
-        if (!data.name || data.carbohydrates === '' || data.calories === '') {
-            if (showCustomModal) showCustomModal("Please fill in at least the name, carbs, and calories."); return;
+        // FIX: Carbs check relaxed to allow 0, as it's a valid nutrient value.
+        if (!data.name || data.calories === '') {
+            if (showCustomModal) showCustomModal("Please fill in at least the name and calories."); return;
         }
 
         const entryData = {
             name: data.name,
             mealType: data.mealType,
+            // Ensure all fields are parsed as floats, defaulting to 0 if empty/invalid
             carbohydrates: parseFloat(data.carbohydrates) || 0,
             calories: parseFloat(data.calories) || 0,
             sugars: parseFloat(data.sugars) || 0,

@@ -5,6 +5,7 @@ import {
   updateDoc,
   setDoc,
   serverTimestamp,
+  onSnapshot, // NEW: Added for real-time listener
 } from "firebase/firestore";
 import AppContext from "../../contexts/AppContext";
 import {
@@ -18,6 +19,7 @@ import {
   Loader2,
   Palette,
   Shield,
+  Trophy, // NEW: Added for the new display field
 } from "lucide-react";
 
 const ProfilePage = ({ showCustomModal }) => {
@@ -27,7 +29,7 @@ const ProfilePage = ({ showCustomModal }) => {
     isAuthenticated,
     userPlan,
     totalTokensUsed,
-    maxTokens,
+    totalTokens,
   } = useContext(AppContext);
 
   const [userData, setUserData] = useState({
@@ -44,8 +46,14 @@ const ProfilePage = ({ showCustomModal }) => {
   const [themeColor, setThemeColor] = useState(
     localStorage.getItem("themeColor") || "#ffffff"
   );
+  
+  // UPDATED: State to track real-time token info from Firestore
+  const [firestoreTokensUsed, setFirestoreTokensUsed] = useState(totalTokensUsed);
+  const [firestoreMaxTokens, setFirestoreMaxTokens] = useState(totalTokens);
+  const [challengesTokenCredits, setChallengesTokenCredits] = useState(0); // NEW STATE: For challenge token field
 
-  // --------------------- FETCH USER PROFILE ---------------------
+
+  // --------------------- FETCH USER PROFILE & INITIALIZE ---------------------
   useEffect(() => {
     if (!db || !userId || !isAuthenticated) return;
 
@@ -54,20 +62,29 @@ const ProfilePage = ({ showCustomModal }) => {
         const userDocRef = doc(db, `users/${userId}`);
         const userDocSnap = await getDoc(userDocRef);
 
+        const defaultMaxTokens = totalTokens || 50000;
+        const defaultTokensUsed = totalTokensUsed || 0;
+        const defaultChallengeCredits = 0; // Default for new field
+
         if (userDocSnap.exists()) {
           const data = userDocSnap.data();
 
-          // Initialize token info if missing
-          if (!data.totalTokens || !data.tokensUsed || !data.plan) {
-            const totalTokens = maxTokens || 50000;
-            const tokensUsed = totalTokensUsed || 0;
-            const remainingTokens = totalTokens - tokensUsed;
+          // Initialize token info if missing or update local state
+          const tokensUsed = data.totalTokensUsed || defaultTokensUsed;
+          const totalTokens = data.totalTokens || defaultMaxTokens;
+          const challengesCredits = data.challengesTokenCredits || defaultChallengeCredits; // Fetch new field
 
+          // Update local state for token display
+          setFirestoreTokensUsed(tokensUsed);
+          setFirestoreMaxTokens(totalTokens);
+          setChallengesTokenCredits(challengesCredits); // Set new state
+
+          if (!data.totalTokens || !data.totalTokensUsed || !data.plan || !data.challengesTokenCredits) {
             await updateDoc(userDocRef, {
-              totalTokens,
-              tokensUsed,
-              remainingTokens,
+              totalTokens: totalTokens,
+              tokensUsed: tokensUsed,
               plan: userPlan || "Free",
+              challengesTokenCredits: challengesCredits, // Initialize new field in Firestore
               createdAt: data.createdAt || serverTimestamp(),
             });
           }
@@ -88,29 +105,29 @@ const ProfilePage = ({ showCustomModal }) => {
           });
         } else {
           // If user doc doesn't exist, create it with defaults
-          const totalTokens = maxTokens || 50000;
-          const tokensUsed = totalTokensUsed || 0;
-          const remainingTokens = totalTokens - tokensUsed;
-
           await setDoc(userDocRef, {
             name: "",
-            email: "",
+            email: userData.email,
             phone: "",
             city: "",
             plan: userPlan || "Free",
-            totalTokens,
-            tokensUsed,
-            remainingTokens,
+            totalTokens: defaultMaxTokens,
+            tokensUsed: defaultTokensUsed,
+            challengesTokenCredits: 0, // Initialize new field on creation
             createdAt: serverTimestamp(),
           });
 
           setUserData({
             name: "",
-            email: "",
+            email: userData.email,
             phone: "",
             city: "",
             createdAt: null,
           });
+          
+          setFirestoreTokensUsed(defaultTokensUsed);
+          setFirestoreMaxTokens(defaultMaxTokens);
+          setChallengesTokenCredits(0);
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -121,7 +138,26 @@ const ProfilePage = ({ showCustomModal }) => {
     };
 
     fetchUserProfile();
-  }, [db, userId, isAuthenticated, showCustomModal, totalTokensUsed, maxTokens, userPlan]);
+  }, [db, userId, isAuthenticated, showCustomModal, userPlan, userData.email, totalTokens, totalTokensUsed]); 
+  
+  // NEW: Real-time listener for token updates
+  useEffect(() => {
+    if (!db || !userId || !isAuthenticated) return;
+    
+    const userDocRef = doc(db, `users/${userId}`);
+    const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+            const data = docSnap.data();
+            setFirestoreTokensUsed(data.totalTokensUsed || 0);
+            setFirestoreMaxTokens(data.totalTokens || totalTokens || 50000);
+            setChallengesTokenCredits(data.challengesTokenCredits || 0); // Update new state
+        }
+    });
+
+    return () => unsubscribe();
+  }, [db, userId, isAuthenticated, totalTokens]);
+  // --------------------- END OF FETCH USER PROFILE ---------------------
+
 
   // --------------------- HANDLERS ---------------------
   const handleEditToggle = () => {
@@ -146,17 +182,11 @@ const ProfilePage = ({ showCustomModal }) => {
 
     try {
       const userDocRef = doc(db, `users/${userId}`);
-      const totalTokens = maxTokens || 50000;
-      const tokensUsed = totalTokensUsed || 0;
-      const remainingTokens = totalTokens - tokensUsed;
 
       await updateDoc(userDocRef, {
         name: tempData.name,
         phone: tempData.phone,
         city: tempData.city,
-        totalTokens,
-        tokensUsed,
-        remainingTokens,
         plan: userPlan || "Free",
         updatedAt: serverTimestamp(),
       });
@@ -194,7 +224,9 @@ const ProfilePage = ({ showCustomModal }) => {
   }
 
   // --------------------- TOKEN CALCULATION ---------------------
-  const tokenPercentage = (totalTokensUsed / maxTokens) * 100;
+  const tokensUsedDisplay = firestoreTokensUsed;
+  const maxTokensDisplay = firestoreMaxTokens;
+  const tokenPercentage = (tokensUsedDisplay / maxTokensDisplay) * 100;
 
   // --------------------- UI RENDER ---------------------
   return (
@@ -352,11 +384,23 @@ const ProfilePage = ({ showCustomModal }) => {
             )}
           </div>
         </div>
+        
+        {/* NEW: Challenge Tokens Earned */}
+        <div className="bg-white border border-gray-200 rounded-2xl shadow-md p-6 text-center space-y-6">
+          <h2 className="text-2xl font-semibold flex items-center justify-center gap-2 text-gray-800">
+            <Trophy className="w-5 h-5 text-amber-500" />
+            Tokens Earned from Challenges
+          </h2>
+          <p className="text-4xl font-extrabold text-amber-600">
+            {challengesTokenCredits.toLocaleString()}
+          </p>
+          <p className="text-sm text-gray-500">Total AI Credits Awarded for Completed Challenges</p>
+        </div>
 
         {/* Usage Stats */}
         <div className="bg-white border border-gray-200 rounded-2xl shadow-md p-6 text-center space-y-6">
           <h2 className="text-2xl font-semibold flex items-center justify-center gap-2 text-gray-800">
-            <Award className="w-5 h-5 text-yellow-500" />
+            <Award className="w-5 h-5 text-blue-500" />
             AI Usage Stats
           </h2>
 
@@ -371,7 +415,7 @@ const ProfilePage = ({ showCustomModal }) => {
             </div>
 
             <p className="text-4xl font-extrabold text-blue-600">
-              {totalTokensUsed.toLocaleString()} / {maxTokens.toLocaleString()}
+              {tokensUsedDisplay.toLocaleString()} / {maxTokensDisplay.toLocaleString()}
             </p>
             <p className="text-sm text-gray-500">Total AI Credits Used</p>
 

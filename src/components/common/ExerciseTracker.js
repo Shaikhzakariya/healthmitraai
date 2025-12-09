@@ -127,7 +127,7 @@ const ExerciseTracker = ({ showCustomModal }) => {
                     // ensure numeric fields
                     duration: Number(raw.duration || 0),
                     caloriesBurned: Number(raw.caloriesBurned || 0),
-                    date: dateStr,
+                    date: dateStr, // CRITICAL for streak logic in ChallengesPage.js
                     time: timeStr,
                     _tsDate: tsDate, // useful for sorting if present
                 };
@@ -251,9 +251,9 @@ const ExerciseTracker = ({ showCustomModal }) => {
             ...payload,
             duration: durationNum,
             caloriesBurned: calories,
-            date: dateStr,
+            date: dateStr, // CRITICAL: This date string is used by the challenge streak logic
             time: timeStr,
-            timestamp: serverTimestamp(), // keep server timestamp as source-of-truth too
+            timestamp: serverTimestamp(), // CRITICAL: Server timestamp is used by the challenge fetch query
             voiceNote: (payload.voiceNote || voiceNote || '').trim(),
         };
 
@@ -382,25 +382,6 @@ const ExerciseTracker = ({ showCustomModal }) => {
                         </div>
                     </div>
 
-                    {/* 7-day chart: composed (bar = duration, line = calories) */}
-                    {/* <div className="bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm mb-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><BarChart2 className="w-5 h-5 text-purple-500" /> 7-Day Activity</h3>
-                        <div style={{ width: '100%', height: 260 }}>
-                            <ResponsiveContainer>
-                                <ComposedChart data={chartData}>
-                                    <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis dataKey="name" />
-                                    <YAxis yAxisId="left" orientation="left" />
-                                    <YAxis yAxisId="right" orientation="right" />
-                                    <Tooltip formatter={(value, name) => [value, name]} />
-                                    <Legend />
-                                    <Bar yAxisId="left" dataKey="duration" name="Duration (min)" stackId="a" fill="#8b5cf6" barSize={22} />
-                                    <Line yAxisId="right" type="monotone" dataKey="calories" name="Calories" stroke="#ec4899" strokeWidth={3} dot />
-                                </ComposedChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div> */}
-                    {/* 7-day chart: side-by-side bars for duration & calories */}
                     {/* 7-day chart: side-by-side bars for duration & calories */}
                     <div className="bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm mb-6">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
