@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useCallback } from "react";
 import {
   doc,
   getDoc,
   updateDoc,
   setDoc,
   serverTimestamp,
-  onSnapshot, // NEW: Added for real-time listener
+  onSnapshot,
 } from "firebase/firestore";
 import AppContext from "../../contexts/AppContext";
 import {
@@ -19,7 +19,7 @@ import {
   Loader2,
   Palette,
   Shield,
-  Trophy, // NEW: Added for the new display field
+  Trophy,
 } from "lucide-react";
 
 const ProfilePage = ({ showCustomModal }) => {
@@ -46,11 +46,40 @@ const ProfilePage = ({ showCustomModal }) => {
   const [themeColor, setThemeColor] = useState(
     localStorage.getItem("themeColor") || "#ffffff"
   );
-  
-  // UPDATED: State to track real-time token info from Firestore
+
+  // State to track real-time token info from Firestore
   const [firestoreTokensUsed, setFirestoreTokensUsed] = useState(totalTokensUsed);
   const [firestoreMaxTokens, setFirestoreMaxTokens] = useState(totalTokens);
-  const [challengesTokenCredits, setChallengesTokenCredits] = useState(0); // NEW STATE: For challenge token field
+  const [challengesTokenCredits, setChallengesTokenCredits] = useState(0);
+
+  // ==========================================================
+  // NEW FUNCTION: CALCULATE AND UPDATE REMAINING TOKENS IN FIREBASE
+  // Wrapped in useCallback to make it stable for useEffect dependencies
+  // ==========================================================
+  const updateRemainingTokensInFirestore = useCallback(async (
+    currentMaxTokens,
+    currentTokensUsed,
+    currentChallengesCredits
+  ) => {
+    if (!db || !userId) return;
+
+    // Calculation: (Max Tokens + Challenge Credits) - Tokens Used
+    const calculatedRemainingTokens =
+      (currentMaxTokens  - currentTokensUsed);
+
+    try {
+      const userDocRef = doc(db, `users/${userId}`);
+
+      await updateDoc(userDocRef, {
+        // Store the calculated value in a non-display field
+        remainingTokens: calculatedRemainingTokens, 
+        remainingTokensLastUpdated: serverTimestamp(),
+      });
+      // console.log("Remaining tokens saved to Firestore:", calculatedRemainingTokens); 
+    } catch (error) {
+      console.error("Error saving remaining tokens:", error);
+    }
+  }, [db, userId]);
 
 
   // --------------------- FETCH USER PROFILE & INITIALIZE ---------------------
@@ -64,7 +93,7 @@ const ProfilePage = ({ showCustomModal }) => {
 
         const defaultMaxTokens = totalTokens || 50000;
         const defaultTokensUsed = totalTokensUsed || 0;
-        const defaultChallengeCredits = 0; // Default for new field
+        const defaultChallengeCredits = 0;
 
         if (userDocSnap.exists()) {
           const data = userDocSnap.data();
@@ -72,19 +101,23 @@ const ProfilePage = ({ showCustomModal }) => {
           // Initialize token info if missing or update local state
           const tokensUsed = data.totalTokensUsed || defaultTokensUsed;
           const totalTokens = data.totalTokens || defaultMaxTokens;
-          const challengesCredits = data.challengesTokenCredits || defaultChallengeCredits; // Fetch new field
+          const challengesCredits = data.challengesTokenCredits || defaultChallengeCredits;
 
           // Update local state for token display
           setFirestoreTokensUsed(tokensUsed);
           setFirestoreMaxTokens(totalTokens);
-          setChallengesTokenCredits(challengesCredits); // Set new state
+          setChallengesTokenCredits(challengesCredits);
+          
+          // CRITICAL: CALCULATE & STORE remaining tokens upon initial fetch
+          // This ensures the field exists and is initialized without causing an infinite loop.
+          await updateRemainingTokensInFirestore(totalTokens, tokensUsed, challengesCredits);
 
           if (!data.totalTokens || !data.totalTokensUsed || !data.plan || !data.challengesTokenCredits) {
             await updateDoc(userDocRef, {
               totalTokens: totalTokens,
               tokensUsed: tokensUsed,
               plan: userPlan || "Free",
-              challengesTokenCredits: challengesCredits, // Initialize new field in Firestore
+              challengesTokenCredits: challengesCredits,
               createdAt: data.createdAt || serverTimestamp(),
             });
           }
@@ -113,7 +146,8 @@ const ProfilePage = ({ showCustomModal }) => {
             plan: userPlan || "Free",
             totalTokens: defaultMaxTokens,
             tokensUsed: defaultTokensUsed,
-            challengesTokenCredits: 0, // Initialize new field on creation
+            challengesTokenCredits: 0,
+            remainingTokens: defaultMaxTokens, // Initialize remaining tokens on creation
             createdAt: serverTimestamp(),
           });
 
@@ -138,9 +172,9 @@ const ProfilePage = ({ showCustomModal }) => {
     };
 
     fetchUserProfile();
-  }, [db, userId, isAuthenticated, showCustomModal, userPlan, userData.email, totalTokens, totalTokensUsed]); 
+  }, [db, userId, isAuthenticated, showCustomModal, userPlan, userData.email, totalTokens, totalTokensUsed, updateRemainingTokensInFirestore]); 
   
-  // NEW: Real-time listener for token updates
+  // --------------------- Real-time listener for token updates (DISPLAY ONLY) ---------------------
   useEffect(() => {
     if (!db || !userId || !isAuthenticated) return;
     
@@ -148,9 +182,17 @@ const ProfilePage = ({ showCustomModal }) => {
     const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
         if (docSnap.exists()) {
             const data = docSnap.data();
-            setFirestoreTokensUsed(data.totalTokensUsed || 0);
-            setFirestoreMaxTokens(data.totalTokens || totalTokens || 50000);
-            setChallengesTokenCredits(data.challengesTokenCredits || 0); // Update new state
+            const currentMax = data.totalTokens || totalTokens || 50000;
+            const currentUsed = data.totalTokensUsed || 0;
+            const currentChallenges = data.challengesTokenCredits || 0;
+
+            // Update local state for display purposes
+            setFirestoreTokensUsed(currentUsed);
+            setFirestoreMaxTokens(currentMax);
+            setChallengesTokenCredits(currentChallenges); 
+
+            // IMPORTANT: The updateRemainingTokensInFirestore call is REMOVED from here.
+            // This prevents the infinite write/read loop, saving cost.
         }
     });
 
@@ -191,6 +233,8 @@ const ProfilePage = ({ showCustomModal }) => {
         updatedAt: serverTimestamp(),
       });
 
+      // No token fields are updated here, so we don't call updateRemainingTokensInFirestore.
+
       setUserData((prev) => ({
         ...prev,
         name: tempData.name,
@@ -223,10 +267,11 @@ const ProfilePage = ({ showCustomModal }) => {
     );
   }
 
-  // --------------------- TOKEN CALCULATION ---------------------
+  // --------------------- TOKEN CALCULATION (FOR DISPLAY ONLY) ---------------------
   const tokensUsedDisplay = firestoreTokensUsed;
   const maxTokensDisplay = firestoreMaxTokens;
   const tokenPercentage = (tokensUsedDisplay / maxTokensDisplay) * 100;
+  // NOTE: 'remainingTokens' is NOT calculated or used here for display.
 
   // --------------------- UI RENDER ---------------------
   return (
