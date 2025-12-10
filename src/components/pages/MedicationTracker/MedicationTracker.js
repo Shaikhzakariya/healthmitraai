@@ -46,6 +46,8 @@ const MedicationTracker = ({ showCustomModal }) => {
     }
 
     const medsQuery = query(collection(db, `users/${userId}/medications`));
+    // NOTE: This logsQuery fetches ALL logs, which is why the adherence rate is inconsistent.
+    // For local calculation, we will filter this data later.
     const logsQuery = query(collection(db, `users/${userId}/medicationLogs`));
 
     const unsubMeds = onSnapshot(medsQuery, snap => {
@@ -119,14 +121,19 @@ const MedicationTracker = ({ showCustomModal }) => {
 
   // === EXPORT CSV ===
   const exportReport = () => {
+    // We will use only logs from the last 30 days for this report's calculation
+    const thirtyDaysAgo = format(subDays(today, 30), 'yyyy-MM-dd');
+    const recentLogs = logs.filter(l => l.date >= thirtyDaysAgo);
+
     const data = medications.map(med => {
-      const medLogs = logs.filter(l => l.medicationId === med.id);
+      const medLogs = recentLogs.filter(l => l.medicationId === med.id);
       const taken = medLogs.filter(l => l.status === 'taken').length;
-      const total = med.times.length * 7;
-      return `${med.name},${taken},${total},${total > 0 ? ((taken / total) * 100).toFixed(1) : 0}%`;
+      const totalLogged = medLogs.length; // Use logged count as approximation for scheduled count
+      
+      return `${med.name},${taken},${totalLogged},${totalLogged > 0 ? ((taken / totalLogged) * 100).toFixed(1) : 0}%`;
     }).join('\n');
 
-    const blob = new Blob([`Medication,Taken,Scheduled,Adherence%\n${data}`], { type: 'text/csv' });
+    const blob = new Blob([`Medication,Taken,Logged(Scheduled),Adherence%(Last 30 Days)\n${data}`], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -160,12 +167,18 @@ const MedicationTracker = ({ showCustomModal }) => {
     return map;
   }, [logs]);
 
-  // === ADHERENCE RATE ===
+  // === ADHERENCE RATE (Focus on last 30 days for consistency with challenge) ===
   const adherenceRate = useMemo(() => {
-    const taken = logs.filter(l => l.status === 'taken').length;
-    const total = medications.reduce((sum, m) => sum + m.times.length * 7, 0);
-    return total > 0 ? ((taken / total) * 100).toFixed(1) : 0;
-  }, [logs, medications]);
+    const thirtyDaysAgo = format(subDays(today, 30), 'yyyy-MM-dd');
+    const recentLogs = logs.filter(l => l.date >= thirtyDaysAgo); //
+
+    const loggedDoses = recentLogs.filter(l => l.status === 'taken' || l.status === 'skipped');
+    const taken = loggedDoses.filter(l => l.status === 'taken').length;
+    const totalLogged = loggedDoses.length;
+    
+    // Adherence is (Taken Doses / Total Logged Doses) * 100
+    return totalLogged > 0 ? ((taken / totalLogged) * 100).toFixed(1) : 0;
+  }, [logs, today]);
 
   // === FILTERED SCHEDULE ===
   const filteredSchedule = todaySchedule.filter(item =>
@@ -189,7 +202,7 @@ const MedicationTracker = ({ showCustomModal }) => {
               <Pill className="w-7 h-7 text-green-600" /> Medication Tracker
             </h1>
             <p className="text-sm text-gray-500">
-              {format(today, 'EEEE, MMMM d, yyyy')} • Adherence: <strong className="text-green-600">{adherenceRate}%</strong>
+              {format(today, 'EEEE, MMMM d, yyyy')} • Adherence (Last 30 Days): <strong className="text-green-600">{adherenceRate}%</strong>
             </p>
           </div>
           <div className="flex gap-2 w-full sm:w-auto">
@@ -437,7 +450,7 @@ const MedDoseCard = ({ item, onLog, onEdit, onDelete }) => {
         </div>
 
         {/* Bottom Row: Refill + Actions */}
-        <div className="flex justify-between items-center w-full  border-t border-gray-100 dark:border-gray-700">
+        <div className="flex justify-between items-center w-full pt-3 border-t border-gray-100 dark:border-gray-700 mt-3">
           <div>
             {item.refillDate && (
               <p className="text-xs text-orange-600">
@@ -472,7 +485,7 @@ const MedDoseCard = ({ item, onLog, onEdit, onDelete }) => {
 
       {/* Desktop View: `hidden md:flex` hides it on mobile */}
       <DesktopMedDoseCard 
-        item={item} More 
+        item={item} 
         onLog={onLog} 
         onEdit={onEdit} 
         onDelete={onDelete} 
@@ -512,7 +525,7 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, medName }) => {
           </button>
           <button
             onClick={onConfirm}
-            className="bg-gradient-to-r from-red-600 to-pink-600 text-white font-bold rounded-lg hover:from-red-700 hover:to-pink-700 transition"
+            className="bg-gradient-to-r from-red-600 to-pink-600 text-white font-bold rounded-lg px-6 py-2 hover:from-red-700 hover:to-pink-700 transition"
           >
             Delete
           </button>

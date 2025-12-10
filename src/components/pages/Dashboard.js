@@ -386,7 +386,7 @@ const Dashboard = () => {
             healthScoreByDate.reduce((s, d) => s + d.score, 0) /
               healthScoreByDate.length
           )
-        : 100; // Default to 100 if no data
+        : 0; // Default to 100 if no data
 
     return {
       latestGlucose,

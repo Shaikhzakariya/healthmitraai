@@ -1,6 +1,6 @@
 // src/components/common/HydrationTracker.js
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, deleteDoc, where, getDocs, setDoc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, deleteDoc, where, getDocs, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
 import { Loader2, Plus, Trash2, X, Droplet, Target, Edit, Info, Check } from 'lucide-react';
 import { format, startOfToday, endOfToday } from 'date-fns';
@@ -18,7 +18,7 @@ const HydrationTracker = () => {
     const todayDateStr = format(new Date(), 'yyyy-MM-dd');
     const goalDocRef = useMemo(() => {
         if (!db || !userId) return null;
-        return doc(db, `users/${userId}/hydration`);
+        return doc(db, `users/${userId}/appSettings/hydration`);
     }, [db, userId]);
 
     // --- Fetch Goal and Today's Logs ---
@@ -76,7 +76,8 @@ const HydrationTracker = () => {
 
     // --- Calculations ---
     const totalToday = useMemo(() => {
-        return dailyLogs.reduce((sum, entry) => sum + entry.amount, 0);
+        // Ensure log amounts are treated as numbers
+        return dailyLogs.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
     }, [dailyLogs]);
 
     const progressPercent = useMemo(() => {
@@ -98,10 +99,12 @@ const HydrationTracker = () => {
             return;
         }
         
+        // CRITICAL: Storing both client-side date/time/ISO AND serverTimestamp for challenges
         const entry = {
-            amount: amount,
-            timestamp: new Date().toISOString(),
-            date: todayDateStr
+            amount: amount, // CRITICAL: Ensure amount is stored as a number for the new challenge
+            timestamp: new Date().toISOString(), // Client-side ISO string for local query/listeners
+            serverTimestamp: serverTimestamp(), // Firestore Server Timestamp for reliable challenge queries
+            date: todayDateStr // CRITICAL: Date string for streak logic
         };
 
         try {
@@ -326,4 +329,3 @@ const GoalModal = ({ currentGoal, onClose, onSave }) => {
 };
 
 export default HydrationTracker;
-

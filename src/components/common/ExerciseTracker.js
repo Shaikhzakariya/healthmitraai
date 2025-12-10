@@ -166,7 +166,8 @@ const ExerciseTracker = ({ showCustomModal }) => {
         // Group entries by date (use date string stored on entry)
         const grouped = {};
         entries.forEach(e => {
-            const dt = e.date || formatDate(e._tsDate || new Date());
+            // CRITICAL: Ensure we use the logged date string, or a fallback.
+            const dt = e.date || formatDate(e._tsDate || new Date()); 
             if (!grouped[dt]) grouped[dt] = [];
             // ensure numeric
             grouped[dt].push({ ...e, duration: Number(e.duration || 0), caloriesBurned: Number(e.caloriesBurned || 0) });
