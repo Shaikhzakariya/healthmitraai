@@ -430,14 +430,6 @@ const ProfilePage = ({ showCustomModal }) => {
             </p>
             <p className="text-sm text-gray-500">Total AI Credits Used</p>
 
-            <div className="text-sm text-gray-600">
-              <p>Base Limit: {maxTokens.toLocaleString()}</p>
-              <p>+ Challenge Bonus: {challengesTokenCredits.toLocaleString()}</p>
-              <p className="font-semibold mt-2">
-                Remaining: {remainingTokens.toLocaleString()}
-              </p>
-            </div>
-
             {userData.createdAt && (
               <div className="pt-2">
                 <p className="text-sm text-gray-500">Member Since</p>
