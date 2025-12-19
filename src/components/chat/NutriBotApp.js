@@ -9,8 +9,10 @@ import {
     query,
     orderBy,
     serverTimestamp,
-    deleteDoc, // Ensure this is imported
-    getDocs
+    deleteDoc,
+    getDocs,
+    updateDoc, // Added for updating image counts
+    increment  // Added for atomic increments
 } from 'firebase/firestore';
 import AppContext from '../../contexts/AppContext';
 import ChatPage from './ChatPage';
@@ -66,6 +68,8 @@ const ChatHistory = ({ history, activeChatId, onNewChat, onSelectChat, onDeleteR
                         <li key={chat.id} className={`group flex items-center justify-between p-2 my-1 rounded-lg cursor-pointer transition-colors ${activeChatId === chat.id ? 'bg-purple-800' : 'hover:bg-gray-700'}`}>
                             <span onClick={() => onSelectChat(chat.id)} className="truncate flex-grow text-gray-300 text-xs">
                                 {chat.title || 'Untitled Chat'}
+                                {/* Optional: Show image count for debugging or user info */}
+                                {chat.imageCount > 0 && <span className="ml-2 text-xs text-yellow-500">({chat.imageCount} 📷)</span>}
                             </span>
                             <button
                                 onClick={(e) => {
@@ -95,7 +99,8 @@ export const NUTRITION_FACTS = [
 
 
 function NutriBotApp({ isAuthenticated, userId }) {
-    const { db, updateUserTokens, hasExceededLimit } = useContext(AppContext);
+    // Added userPlan to context destructuring
+    const { db, updateUserTokens, hasExceededLimit, userPlan } = useContext(AppContext);
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -126,6 +131,13 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const messagesEndRef = useRef(null);
     const audioRef = useRef(null);
     const speechRecognitionRef = useRef(null);
+
+    // Helper to determine image limit based on plan
+    const getImageLimit = () => {
+        if (userPlan === 'Royal') return 30;
+        if (userPlan === 'Premium') return 15;
+        return 5; // Default limit for free users
+    };
 
     useEffect(() => {
         if (isSpeechRecognitionSupported) {
@@ -239,7 +251,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     };
 
-    // --- NEW FUNCTION: Delete Profile ---
     const handleDeleteProfile = () => {
         setModalConfig({
             isOpen: true,
@@ -250,9 +261,9 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 try {
                     const docRef = doc(db, `users/${userId}/profile/info`);
                     await deleteDoc(docRef);
-                    setUserProfile(null); // Clear local state immediately
-                    setShowProfileModal(false); // Close the profile modal
-                    setModalConfig(prev => ({ ...prev, isOpen: false })); // Close confirmation modal
+                    setUserProfile(null);
+                    setShowProfileModal(false);
+                    setModalConfig(prev => ({ ...prev, isOpen: false }));
                 } catch (error) {
                     console.error("Error deleting profile:", error);
                 }
@@ -261,7 +272,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
             showCancelButton: true,
         });
     };
-    // ------------------------------------
 
     const handleImageUpload = (e) => {
         const file = e.target.files[0];
@@ -309,6 +319,8 @@ function NutriBotApp({ isAuthenticated, userId }) {
             await Promise.all(deletePromises);
 
             const chatDocRef = doc(db, `users/${userId}/chats/${chatId}`);
+            // Deleting the chat document will automatically trigger onSnapshot for chatHistory
+            // which reduces the calculated total image count.
             await deleteDoc(chatDocRef);
 
             if (activeChatId === chatId) {
@@ -442,7 +454,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
         }
     };
 
-    const handleTextToSpeech = async (text, index) => { /* Logic hidden for brevity, keep your original implementation */ };
+    const handleTextToSpeech = async (text, index) => { /* Logic hidden for brevity */ };
 
     const handleSendMessage = async (message = input) => {
         if ((message.trim() === '' && !imageUpload) || !isAuthenticated || !db || !userId) return;
@@ -458,6 +470,25 @@ function NutriBotApp({ isAuthenticated, userId }) {
             });
             return;
         }
+
+        // --- NEW: Image Limit Logic ---
+        if (imageUpload) {
+            const currentTotalImages = chatHistory.reduce((sum, chat) => sum + (chat.imageCount || 0), 0);
+            const limit = getImageLimit();
+
+            if (currentTotalImages >= limit) {
+                setModalConfig({
+                    isOpen: true,
+                    title: 'Image Limit Reached',
+                    message: `You have reached your limit of ${limit} images across all chats (Premium: 15, Royal: 30). Please delete old chats containing images to upload new ones.`,
+                    onConfirm: () => setModalConfig({ ...modalConfig, isOpen: false }),
+                    confirmText: 'OK',
+                    showCancelButton: false,
+                });
+                return;
+            }
+        }
+        // ------------------------------
 
         if (activeChatId) {
             const userMessageCount = messages.filter(msg => msg.sender === 'user').length;
@@ -508,10 +539,20 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 const chatsCollectionRef = collection(db, `users/${userId}/chats`);
                 const newChatRef = await addDoc(chatsCollectionRef, {
                     title: message.trim().substring(0, 40),
-                    createdAt: serverTimestamp()
+                    createdAt: serverTimestamp(),
+                    // Initialize image count for new chat
+                    imageCount: currentImageUpload ? 1 : 0
                 });
                 currentChatId = newChatRef.id;
                 setActiveChatId(currentChatId);
+            } else {
+                // If it's an existing chat and we are uploading an image, increment the counter
+                if (currentImageUpload) {
+                    const chatRef = doc(db, `users/${userId}/chats/${currentChatId}`);
+                    await updateDoc(chatRef, {
+                        imageCount: increment(1)
+                    });
+                }
             }
 
             const userMessageForDb = { ...newUserMessage };
@@ -595,11 +636,11 @@ function NutriBotApp({ isAuthenticated, userId }) {
             <div className="relative w-full max-w-6xl h-[90vh] md:h-[92vh] bg-gray-800 bg-opacity-70 backdrop-filter backdrop-blur-lg  shadow-2xl overflow-hidden border border-purple-700/50 flex flex-col md:flex-row">
 
                 {showProfileModal && (
-                    <ProfileModal 
-                        onSubmit={saveUserProfile} 
-                        onClose={() => setShowProfileModal(false)} 
-                        userProfile={userProfile} 
-                        onDelete={userProfile ? handleDeleteProfile : null} // Pass delete function only if profile exists
+                    <ProfileModal
+                        onSubmit={saveUserProfile}
+                        onClose={() => setShowProfileModal(false)}
+                        userProfile={userProfile}
+                        onDelete={userProfile ? handleDeleteProfile : null}
                     />
                 )}
 
@@ -671,7 +712,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                     className="group flex items-center text-purple-300 text-xs md:text-sm p-1 md:p-2 px-2 md:px-3 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
                                 >
                                     <ChefHat className="w-4 h-4 md:w-5 h-5 mr-1 text-purple-400 group-hover:animate-spin-slow" />
-                                    {/* Updated: Check if name exists to prevent 'undefined' */}
                                     {userProfile && userProfile.name ? `Hi, ${userProfile.name}` : "Set Profile"}
                                 </button>
                             )}
