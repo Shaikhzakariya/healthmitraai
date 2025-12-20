@@ -151,7 +151,7 @@ const ChatHistory = ({
                                     e.stopPropagation();
                                     onDeleteRequest(chat.id);
                                 }}
-                                className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-400/10 rounded-md opacity-0 group-hover:opacity-100 transition-all"
+                                className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-400/10 rounded-md group-hover:opacity-100 transition-all"
                                 title="Delete Chat"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
