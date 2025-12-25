@@ -9,7 +9,18 @@ import {
   signOut,
   updateProfile, 
 } from "firebase/auth";
-import { doc, setDoc, getDoc, serverTimestamp, increment, updateDoc } from "firebase/firestore"; 
+import { 
+  doc, 
+  setDoc, 
+  getDoc, 
+  serverTimestamp, 
+  increment, 
+  updateDoc,
+  collection, // <--- ADDED
+  query,      // <--- ADDED
+  where,      // <--- ADDED
+  getDocs     // <--- ADDED
+} from "firebase/firestore"; 
 import {
   Calendar,
   Utensils,
@@ -250,6 +261,22 @@ const App = () => {
     return profileData;
   };
 
+  // === NEW FUNCTION: Check if user exists in Firestore ===
+  const checkUserExists = async (value, type) => {
+    try {
+      // 'type' will be either 'phone' or 'email'
+      const usersRef = collection(db, "users");
+      const q = query(usersRef, where(type, "==", value));
+      const querySnapshot = await getDocs(q);
+      
+      // Returns true if document exists, false otherwise
+      return !querySnapshot.empty; 
+    } catch (error) {
+      console.error("Error checking user existence:", error);
+      return false; // Fail safe
+    }
+  };
+
   const handleLogin = async (email, password) => {
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     if (!userCredential.user.emailVerified) {
@@ -369,7 +396,8 @@ const App = () => {
         <RegisterPage 
           onNavigate={setCurrentPage} 
           onRegister={handleRegister} 
-          onGoogleLogin={(plan) => handleGoogleLogin(plan)} 
+          onGoogleLogin={(plan) => handleGoogleLogin(plan)}
+          checkUserExists={checkUserExists} // <--- PASSED HERE
         /> 
       ) : (
         <LoginPage 

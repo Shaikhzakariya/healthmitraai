@@ -1,50 +1,79 @@
 // netlify/functions/verifyWhatsappOtp.js
-import fetch from "node-fetch";
-
 export async function handler(event) {
   try {
-    const { phone, otp } = JSON.parse(event.body || "{}");
+    const { phone, otp, verificationId } = JSON.parse(event.body || "{}");
 
-    if (!phone || !otp) {
+    if (!phone || !otp || !verificationId) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ error: "Phone and OTP required" }),
+        body: JSON.stringify({ error: "Phone, OTP, and verificationId required" }),
       };
     }
 
-    const custId = process.env.MESSAGE_CENTRAL_CUST_ID;
-    const passKey = process.env.MESSAGE_CENTRAL_PASS_KEY;
+    const authToken = process.env.MESSAGE_CENTRAL_PASS_KEY;
 
-    if (!custId || !passKey) {
+    if (!authToken) {
       return {
         statusCode: 500,
         body: JSON.stringify({ error: "ENV not loaded" }),
       };
     }
 
-    const response = await fetch(
-      `https://cpaas.messagecentral.com/verification/v3/validateOtp?custId=${custId}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          authToken: passKey,
-        },
-        body: JSON.stringify({
-          countryCode: "91",
-          mobileNumber: phone,
-          otp,
-        }),
-      }
-    );
+    console.log("Verify using verificationId:", verificationId.substring(0, 8) + "...");
+    console.log("OTP entered:", otp);
+    console.log("Phone:", phone);
 
-    const data = await response.json();
+    // Minimal required params for WhatsApp validation
+    const url = `https://cpaas.messagecentral.com/verification/v3/validateOtp?` +
+      `verificationId=${encodeURIComponent(verificationId)}` +
+      `&code=${otp}` +
+      `&flowType=SMS`;  // Critical for WhatsApp flow
+
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        authToken: authToken,
+      },
+    });
+
+    console.log("Verify API status:", response.status);
+
+    const text = await response.text();  // Raw text first for debugging
+    console.log("Raw response body:", text.substring(0, 500) + (text.length > 500 ? "..." : ""));
+
+    if (!response.ok) {
+      return {
+        statusCode: response.status,
+        body: JSON.stringify({
+          error: "API request failed",
+          status: response.status,
+          rawBody: text,
+        }),
+      };
+    }
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (parseErr) {
+      console.error("Failed to parse JSON:", parseErr);
+      return {
+        statusCode: 500,
+        body: JSON.stringify({
+          error: "Invalid JSON from API",
+          rawBody: text,
+        }),
+      };
+    }
+
+    console.log("Parsed data:", data);
 
     return {
       statusCode: 200,
-      body: JSON.stringify(data), // e.g., {responseCode: 200, verificationStatus: "VERIFICATION_COMPLETED"}
+      body: JSON.stringify(data),
     };
   } catch (err) {
+    console.error("Verify error:", err);
     return {
       statusCode: 500,
       body: JSON.stringify({ error: err.message }),
