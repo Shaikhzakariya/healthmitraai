@@ -7,6 +7,7 @@
     "@capacitor/cli": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@headlessui/react": "^2.2.9",
+    "axios": "^1.13.2",
     "date-fns": "^4.1.0",
     "file-saver": "^2.0.5",
     "file-server": "^2.2.1",
