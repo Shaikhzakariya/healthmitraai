@@ -328,7 +328,7 @@ const handleRegister = async (email, password, name, phone, city, plan) => {
 
     // Send verification email
     await sendEmailVerification(user, {
-      url: window.location.origin + '/login', // Optional: redirect back to login after verify
+      url: 'https://healthmitrai.netlify.app', // Optional: redirect back to login after verify
     });
 
     // DO NOT sign out here — the onAuthStateChanged will handle it automatically
