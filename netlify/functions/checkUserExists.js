@@ -1,12 +1,9 @@
 const admin = require('firebase-admin');
 
-// --- 1. Initialize Firebase Admin safely ---
+// --- 1. Initialize Firebase Admin ---
 if (!admin.apps.length) {
   try {
-    // We read the sensitive keys from the Environment Variable
-    // This keeps your keys safe and out of your code files
     const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-    
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount)
     });
@@ -15,58 +12,65 @@ if (!admin.apps.length) {
   }
 }
 
+// Get reference to Firestore
+const db = admin.firestore();
+
 exports.handler = async (event, context) => {
-  // Only allow POST requests
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, body: 'Method Not Allowed' };
   }
 
   try {
     const { email, phone } = JSON.parse(event.body);
-    let userExists = false;
-    let message = "";
+    let errorMessages = [];
+    let exists = false;
 
-    // --- 2. Check by Email ---
+    // --- 2. Check Email (Keep checking Auth for Email) ---
+    // Since your screenshot shows emails ARE in Auth, this is still the best place to check email.
     if (email) {
       try {
         await admin.auth().getUserByEmail(email);
-        userExists = true; // Success means user exists
-        message = "Account already exists with this email.";
+        exists = true;
+        errorMessages.push("Email is already registered.");
       } catch (e) {
-        // 'auth/user-not-found' is the only error that means "User is new"
-        if (e.code !== 'auth/user-not-found') {
-          console.error("Email Check Error:", e);
-        }
+        if (e.code !== 'auth/user-not-found') console.error("Email Check Error:", e);
       }
     }
 
-    // --- 3. Check by Phone (only if email check didn't find them) ---
-    if (!userExists && phone) {
+    // --- 3. Check Phone (UPDATED: Check Firestore Database) ---
+    // We look inside the 'users' collection instead of Auth
+    if (phone) {
       try {
-        // Format phone to E.164 (e.g., +919876543210)
-        // Adjust default country code (+91) if needed
-        let formattedPhone = phone.toString();
-        if (!formattedPhone.startsWith('+')) {
-            formattedPhone = `+91${formattedPhone}`; 
+        // Ensure strictly 10 digits for database comparison 
+        // (Assumes you saved them as 10 digits in Firestore. If you saved them with +91, adjust accordingly)
+        const cleanPhone = phone.toString().replace(/\D/g, '').slice(-10);
+
+        // QUERY FIRESTORE
+        // We check two common formats just to be safe: 10 digit and +91 format
+        const usersRef = db.collection('users');
+        
+        // Run two queries: one for raw number, one for +91 number
+        const snapshotRaw = await usersRef.where('phone', '==', cleanPhone).get();
+        const snapshotFormatted = await usersRef.where('phone', '==', '+91' + cleanPhone).get();
+
+        if (!snapshotRaw.empty || !snapshotFormatted.empty) {
+            exists = true;
+            errorMessages.push("Phone number is already registered.");
         }
 
-        await admin.auth().getUserByPhoneNumber(formattedPhone);
-        userExists = true;
-        message = "Account already exists with this phone number.";
       } catch (e) {
-        if (e.code !== 'auth/user-not-found') {
-           console.error("Phone Check Error:", e);
-        }
+        console.error("Firestore Phone Check Error:", e);
+        // Don't crash the whole request if DB check fails, but log it
       }
     }
 
-    // --- 4. Return the result ---
+    // --- 4. Return Result ---
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ 
-        exists: userExists,
-        message: message
+        exists: exists,
+        message: errorMessages.join(" ") || "User does not exist." 
       }),
     };
 

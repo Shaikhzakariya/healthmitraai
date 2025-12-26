@@ -7,20 +7,20 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   signOut,
-  updateProfile, 
+  updateProfile,
 } from "firebase/auth";
-import { 
-  doc, 
-  setDoc, 
-  getDoc, 
-  serverTimestamp, 
-  increment, 
+import {
+  doc,
+  setDoc,
+  getDoc,
+  serverTimestamp,
+  increment,
   updateDoc,
   collection, // <--- ADDED
   query,      // <--- ADDED
   where,      // <--- ADDED
   getDocs     // <--- ADDED
-} from "firebase/firestore"; 
+} from "firebase/firestore";
 import {
   Calendar,
   Utensils,
@@ -43,20 +43,20 @@ import {
   X,
   Menu,
   Check,
-  User, 
-  Flame, 
-  Apple, 
-  Candy, 
-  Drumstick, 
+  User,
+  Flame,
+  Apple,
+  Candy,
+  Drumstick,
   Carrot, Images, AlertTriangle, GlassWater,
   ScanText
 } from "lucide-react";
-import { motion, AnimatePresence } from 'framer-motion'; 
+import { motion, AnimatePresence } from 'framer-motion';
 import { auth, db } from "./firebase/config";
 import AppContext from "./contexts/AppContext";
 import LoginPage from "./components/auth/LoginPage";
 import RegisterPage from "./components/auth/RegisterPage";
-import ProfilePage from "./components/pages/ProfilePage"; 
+import ProfilePage from "./components/pages/ProfilePage";
 import CustomModal from "./components/common/CustomModal";
 import Dashboard from "./components/pages/Dashboard";
 import GlucoseTracker from "./components/common/GlucoseTracker";
@@ -170,8 +170,8 @@ const App = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [themeColor, setThemeColor] = useState("blue");
   const [loadingIndex, setLoadingIndex] = useState(0);
-  
-  const [userPlan, setUserPlan] = useState('Basic'); 
+
+  const [userPlan, setUserPlan] = useState('Basic');
   const [totalTokensUsed, setTotalTokensUsed] = useState(0);
   const [maxTokens, setMaxTokens] = useState(100000);
 
@@ -187,34 +187,53 @@ const App = () => {
   };
 
   // **onAuthStateChanged (unchanged)**
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        setIsAuthenticated(true);
-        setUserId(user.uid);
-        setCurrentPage("dashboard");
-        
-        const userDocRef = doc(db, `users/${user.uid}`);
-        const userDocSnap = await getDoc(userDocRef);
-
-        if (userDocSnap.exists()) {
-          const userProfile = userDocSnap.data();
-          setUserPlan(userProfile.membershipPlan || 'Basic');
-          setTotalTokensUsed(userProfile.totalTokensUsed || 0);
-          setMaxTokens(userProfile.maxTokens || 100000);
-        }
-      } else {
+ useEffect(() => {
+  const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      // Force reload to get the latest emailVerified status
+      await user.reload();
+      
+      if (!user.emailVerified) {
+        // User is signed in but email not verified → Force sign out
+        await signOut(auth);
         setIsAuthenticated(false);
         setUserId(null);
         setCurrentPage("login");
         setUserPlan('Basic');
         setTotalTokensUsed(0);
         setMaxTokens(100000);
+        setLoading(false);
+        // Optional: Show a message (but avoid modal flash)
+        return;
       }
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, []);
+
+      // Email IS verified → Allow access
+      setIsAuthenticated(true);
+      setUserId(user.uid);
+      setCurrentPage("dashboard");
+
+      const userDocRef = doc(db, `users/${user.uid}`);
+      const userDocSnap = await getDoc(userDocRef);
+      if (userDocSnap.exists()) {
+        const userProfile = userDocSnap.data();
+        setUserPlan(userProfile.membershipPlan || 'Basic');
+        setTotalTokensUsed(userProfile.totalTokensUsed || 0);
+        setMaxTokens(userProfile.maxTokens || 100000);
+      }
+    } else {
+      // No user signed in
+      setIsAuthenticated(false);
+      setUserId(null);
+      setCurrentPage("login");
+      setUserPlan('Basic');
+      setTotalTokensUsed(0);
+      setMaxTokens(100000);
+    }
+    setLoading(false);
+  });
+
+  return () => unsubscribe();
+}, []);
 
   // Loading animation
   useEffect(() => {
@@ -222,10 +241,10 @@ const App = () => {
     if (loading) {
       interval = setInterval(() => {
         setLoadingIndex(prevIndex => (prevIndex + 1) % loadingItems.length);
-      }, 1800); 
+      }, 1800);
     }
     return () => clearInterval(interval);
-  }, [loading]); 
+  }, [loading]);
 
   const checkOrCreateUserProfile = async (firestore, user, additionalData = {}) => {
     const userDocRef = doc(firestore, `users/${user.uid}`);
@@ -233,8 +252,8 @@ const App = () => {
     let profileData;
 
     if (!userDocSnap.exists()) {
-      const membershipPlan = additionalData.plan || 'Basic'; 
-      let maxTokens = 100000; 
+      const membershipPlan = additionalData.plan || 'Basic';
+      let maxTokens = 100000;
       if (membershipPlan === 'Premium') {
         maxTokens = 250000;
       } else if (membershipPlan === 'Royal') {
@@ -245,10 +264,10 @@ const App = () => {
         uid: user.uid,
         email: user.email,
         displayName: additionalData.name || user.displayName || null,
-        name: additionalData.name || null, 
-        phone: additionalData.phone || null, 
-        city: additionalData.city || null, 
-        totalTokensUsed: 0, 
+        name: additionalData.name || null,
+        phone: additionalData.phone || null,
+        city: additionalData.city || null,
+        totalTokensUsed: 0,
         provider: user.providerData[0].providerId,
         createdAt: serverTimestamp(),
         membershipPlan: membershipPlan,
@@ -268,9 +287,9 @@ const App = () => {
       const usersRef = collection(db, "users");
       const q = query(usersRef, where(type, "==", value));
       const querySnapshot = await getDocs(q);
-      
+
       // Returns true if document exists, false otherwise
-      return !querySnapshot.empty; 
+      return !querySnapshot.empty;
     } catch (error) {
       console.error("Error checking user existence:", error);
       return false; // Fail safe
@@ -278,39 +297,54 @@ const App = () => {
   };
 
   const handleLogin = async (email, password) => {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    if (!userCredential.user.emailVerified) {
-      throw { code: "auth/email-not-verified", message: "Email not verified." };
-    }
-  };
-  
-  const handleResendVerification = async () => {
-     try {
-        if(auth.currentUser) {
-            await sendEmailVerification(auth.currentUser);
-            showCustomModal("A new verification email has been sent. Please check your inbox.");
-        } else {
-            showCustomModal("Could not send email. Please try logging in again to trigger the prompt.");
-        }
+  // Let onAuthStateChanged handle the verification check
+  // Just perform the sign-in — no need to check here anymore
+  await signInWithEmailAndPassword(auth, email, password);
+};
+
+  const handleResendVerification = async (email) => {
+    try {
+      if (auth.currentUser) {
+        await sendEmailVerification(auth.currentUser);
+        showCustomModal("A new verification email has been sent. Please check your inbox.");
+      } else if (email) {
+        // If user is not signed in, we can't resend directly, but show helpful message
+        showCustomModal("Please try logging in again. If your email is unverified, you'll be prompted to resend the verification email.");
+      }
     } catch (error) {
-        showCustomModal(`Error resending email: ${error.message}`);
+      showCustomModal(`Error: ${error.message}`);
     }
   };
 
-  const handleRegister = async (email, password, name, phone, city, plan) => {
+  // === In handleRegister function (around line 180) ===
+const handleRegister = async (email, password, name, phone, city, plan) => {
+  try {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
-    
-    await updateProfile(user, { displayName: name });
-    
-    const userProfile = await checkOrCreateUserProfile(db, user, { name, phone, city, plan });
 
-    setUserPlan(userProfile.membershipPlan);
-    setTotalTokensUsed(userProfile.totalTokensUsed);
-    setMaxTokens(userProfile.maxTokens);
-    
-    await sendEmailVerification(user);
-  };
+    await updateProfile(user, { displayName: name });
+
+    await checkOrCreateUserProfile(db, user, { name, phone, city, plan });
+
+    // Send verification email
+    await sendEmailVerification(user, {
+      url: window.location.origin + '/login', // Optional: redirect back to login after verify
+    });
+
+    // DO NOT sign out here — the onAuthStateChanged will handle it automatically
+
+    showCustomModal(
+      `Registration successful! 🎉\n\nA verification email has been sent to ${email}.\n\nPlease check your inbox (and spam/junk folder) and click the link to activate your account.`,
+      () => setCurrentPage("login")
+    );
+  } catch (error) {
+    let message = error.message;
+    if (error.code === 'auth/email-already-in-use') {
+      message = 'This email is already registered. Please log in.';
+    }
+    showCustomModal(`Error: ${message}`);
+  }
+};
 
   const handleGoogleLogin = async (plan = 'Basic') => {
     const provider = new GoogleAuthProvider();
@@ -318,7 +352,7 @@ const App = () => {
     const user = userCredential.user;
 
     const userProfile = await checkOrCreateUserProfile(db, user, { plan: plan });
-    
+
     setUserPlan(userProfile.membershipPlan);
     setTotalTokensUsed(userProfile.totalTokensUsed);
     setMaxTokens(userProfile.maxTokens);
@@ -350,39 +384,39 @@ const App = () => {
   };
 
   const allNavLinks = [
-  
-  { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
-  { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
-  { page: "glucose", label: "Glucose", icon: <Droplet className="w-5 h-5" /> },
-  { page: "exercise", label: "Exercise", icon: <Activity className="w-5 h-5" /> },
-  { page: "imageAnalysis", label: "Analyze Food", icon: <Camera className="w-5 h-5" /> },
-  { page: "imageAnalysisHistory", label: "Image Dashboard", icon: <Images className="w-5 h-5" /> }, // ← FIXED!
-  { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
-  { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
-  { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
-  // { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
-  { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
-  { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
-  { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
-  { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
-  { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
-  { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
-  { page: "Labeldecrypter", label: "LabelDecrypter", icon: <ScanText className="w-5 h-5" /> },
-  { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
-  { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
+
+    { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
+    { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
+    { page: "glucose", label: "Glucose", icon: <Droplet className="w-5 h-5" /> },
+    { page: "exercise", label: "Exercise", icon: <Activity className="w-5 h-5" /> },
+    { page: "imageAnalysis", label: "Analyze Food", icon: <Camera className="w-5 h-5" /> },
+    { page: "imageAnalysisHistory", label: "Image Dashboard", icon: <Images className="w-5 h-5" /> }, // ← FIXED!
+    { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
+    { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
+    { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
+    // { page: "reportspage", label: "Reports", icon: <BarChart2 className="w-5 h-5" /> },
+    { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
+    { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
+    { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
+    { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
+    { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
+    { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+    { page: "Labeldecrypter", label: "LabelDecrypter", icon: <ScanText className="w-5 h-5" /> },
+    { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
+    { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
 
   ];
 
   const navLinks = allNavLinks.filter(link => {
     if (userPlan === 'Basic') {
-      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach','hydrationTracker','symptomTracker', 'challengesPage','CommunityRecipesPage','Labeldecrypter'];
+      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach', 'hydrationTracker', 'symptomTracker', 'challengesPage', 'CommunityRecipesPage', 'Labeldecrypter'];
       return !hiddenForBasic.includes(link.page);
     }
     if (userPlan === 'Premium') {
       const hiddenForPremium = ['']
       return !hiddenForPremium.includes(link.page);
     }
-    return true; 
+    return true;
   });
 
   const authLinks = [
@@ -393,18 +427,18 @@ const App = () => {
   const renderPage = () => {
     if (!isAuthenticated) {
       return currentPage === "register" ? (
-        <RegisterPage 
-          onNavigate={setCurrentPage} 
-          onRegister={handleRegister} 
+        <RegisterPage
+          onNavigate={setCurrentPage}
+          onRegister={handleRegister}
           onGoogleLogin={(plan) => handleGoogleLogin(plan)}
           checkUserExists={checkUserExists} // <--- PASSED HERE
-        /> 
+        />
       ) : (
-        <LoginPage 
-          onNavigate={setCurrentPage} 
-          onLogin={handleLogin} 
-          onGoogleLogin={() => handleGoogleLogin()} 
-          onResendVerification={handleResendVerification} 
+        <LoginPage
+          onNavigate={setCurrentPage}
+          onLogin={handleLogin}
+          onGoogleLogin={() => handleGoogleLogin()}
+          onResendVerification={handleResendVerification}
         />
       );
     }
@@ -426,7 +460,7 @@ const App = () => {
       case "challengesPage": return <ChallengesPage showCustomModal={showCustomModal} />;
       case "Labeldecrypter": return <LabelDecrypter showCustomModal={showCustomModal} />;
       case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
-      case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />; 
+      case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
       case "contactFeedbackPage": return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
       default: return <Dashboard />;
     }
@@ -436,11 +470,11 @@ const App = () => {
 
   if (loading) {
     const currentItem = loadingItems[loadingIndex];
-    
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-50 to-gray-100 px-4">
         <div className="text-center space-y-8 max-w-md mx-auto">
-          <motion.h1 
+          <motion.h1
             className={`text-4xl font-bold tracking-wide ${getThemeTextClass(themeColor)}`}
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -472,9 +506,9 @@ const App = () => {
   }
 
   return (
-    <AppContext.Provider value={{ 
-        db, auth, userId, showCustomModal, isAuthenticated, themeColor, userPlan, 
-        updateUserTokens, totalTokensUsed, maxTokens, hasExceededLimit 
+    <AppContext.Provider value={{
+      db, auth, userId, showCustomModal, isAuthenticated, themeColor, userPlan,
+      updateUserTokens, totalTokensUsed, maxTokens, hasExceededLimit
     }}>
       <style>{`
         :root {
@@ -498,9 +532,8 @@ const App = () => {
                   <button
                     key={theme.name}
                     onClick={() => setThemeColor(theme.name)}
-                    className={`relative w-5 h-5 rounded-full ${theme.color} transition-transform duration-300 shadow-md hover:scale-110 ${
-                      themeColor === theme.name ? "ring-2 ring-white scale-110" : "opacity-80"
-                    }`}
+                    className={`relative w-5 h-5 rounded-full ${theme.color} transition-transform duration-300 shadow-md hover:scale-110 ${themeColor === theme.name ? "ring-2 ring-white scale-110" : "opacity-80"
+                      }`}
                   >
                     {themeColor === theme.name && (
                       <Check className="w-4 h-4 text-white absolute inset-0 m-auto" />
@@ -521,11 +554,10 @@ const App = () => {
                     setCurrentPage(link.page);
                     setIsDrawerOpen(false);
                   }}
-                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${
-                    currentPage === link.page
-                      ? `${getThemeBgClass(themeColor)} ${getThemeTextClass(themeColor)} shadow-inner font-semibold`
-                      : "text-gray-600 hover:bg-gray-200/60 hover:shadow-sm"
-                  }`}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${currentPage === link.page
+                    ? `${getThemeBgClass(themeColor)} ${getThemeTextClass(themeColor)} shadow-inner font-semibold`
+                    : "text-gray-600 hover:bg-gray-200/60 hover:shadow-sm"
+                    }`}
                 >
                   {link.icon}
                   <span>{link.label}</span>
@@ -545,7 +577,7 @@ const App = () => {
               </button>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-wide">Health Mitra</h1>
             </div>
-            
+
             {/* LOGOUT BUTTON → OPENS MODAL */}
             {isAuthenticated && (
               <button

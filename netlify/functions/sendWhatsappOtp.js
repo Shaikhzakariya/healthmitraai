@@ -30,7 +30,7 @@ export async function handler(event) {
     console.log("Using CUST_ID:", customerId.substring(0, 8) + "...");
     console.log("Using authToken length:", authToken.length);
 
-    const url = `https://cpaas.messagecentral.com/verification/v3/send?countryCode=91&customerId=${encodeURIComponent(customerId)}&flowType=SMS&mobileNumber=${phone}`;
+    const url = `https://cpaas.messagecentral.com/verification/v3/send?countryCode=91&customerId=${encodeURIComponent(customerId)}&flowType=WHATSAPP&mobileNumber=${phone}`;
 
     const response = await fetch(url, {
       method: "POST",

@@ -305,23 +305,7 @@ const ProfilePage = ({ showCustomModal }) => {
           </div>
 
           <div className="space-y-5 text-gray-700">
-            <div className="flex items-center gap-3">
-              <Shield className="w-5 h-5 text-blue-500" />
-              <div className="flex-1">
-                <p className="text-xs text-gray-400 uppercase">Membership Plan</p>
-                <p className="text-sm font-semibold">{userPlan || "Free"}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Mail className="w-5 h-5 text-blue-500" />
-              <div className="flex-1">
-                <p className="text-xs text-gray-400 uppercase">Email</p>
-                <p className="text-sm font-semibold">{userData.email}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
+             <div className="flex items-center gap-3">
               <User className="w-5 h-5 text-blue-500" />
               <div className="flex-1">
                 <p className="text-xs text-gray-400 uppercase">Name</p>
@@ -340,6 +324,14 @@ const ProfilePage = ({ showCustomModal }) => {
             </div>
 
             <div className="flex items-center gap-3">
+              <Mail className="w-5 h-5 text-blue-500" />
+              <div className="flex-1">
+                <p className="text-xs text-gray-400 uppercase">Email</p>
+                <p className="text-sm font-semibold">{userData.email}</p>
+              </div>
+            </div>
+
+             <div className="flex items-center gap-3">
               <Phone className="w-5 h-5 text-blue-500" />
               <div className="flex-1">
                 <p className="text-xs text-gray-400 uppercase">Phone</p>
@@ -356,6 +348,20 @@ const ProfilePage = ({ showCustomModal }) => {
                 )}
               </div>
             </div>
+
+            <div className="flex items-center gap-3">
+              <Shield className="w-5 h-5 text-blue-500" />
+              <div className="flex-1">
+                <p className="text-xs text-gray-400 uppercase">Membership Plan</p>
+                <p className="text-sm font-semibold">{userPlan || "Free"}</p>
+              </div>
+            </div>
+
+            
+           
+
+
+          
 
             <div className="flex items-center gap-3">
               <MapPin className="w-5 h-5 text-blue-500" />

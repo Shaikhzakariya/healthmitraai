@@ -22,7 +22,7 @@ import HomePage from '../pages/HomePage';
 import FeaturesPage from '../pages/FeaturesPage';
 import { retryWithExponentialBackoff } from '../../utils/apiUtils';
 import { allSuggestions, isSpeechRecognitionSupported, SpeechRecognition } from '../../constants/suggestions';
-import { Home, Zap, ChefHat, Plus, Trash2, MessageSquare, Loader2, Search, Image as ImageIcon, CheckCircle } from 'lucide-react';
+import { Home, Zap, ChefHat, Plus, Trash2, MessageSquare, Loader2, PlusCircle, Search, Image as ImageIcon, CheckCircle } from 'lucide-react';
 
 // --- (Toast Notification Component) ---
 const Toast = ({ message, onClose }) => {
@@ -40,17 +40,17 @@ const Toast = ({ message, onClose }) => {
 };
 
 // --- (ChatHistory Component) ---
-const ChatHistory = ({ 
-    history, 
-    activeChatId, 
-    onNewChat, 
-    onSelectChat, 
-    onDeleteRequest, 
-    isLoading, 
-    searchQuery, 
+const ChatHistory = ({
+    history,
+    activeChatId,
+    onNewChat,
+    onSelectChat,
+    onDeleteRequest,
+    isLoading,
+    searchQuery,
     setSearchQuery,
     totalImages,
-    imageLimit 
+    imageLimit
 }) => {
     const filteredHistory = history.filter(chat =>
         (chat.title || 'Untitled Chat').toLowerCase().includes(searchQuery.toLowerCase())
@@ -62,13 +62,13 @@ const ChatHistory = ({
 
     return (
         <div className="fixed top-0 left-0 h-full w-64 bg-gray-900 bg-opacity-95 p-4 border-r border-purple-700/50 flex flex-col transform transition-transform duration-300 ease-in-out z-50 md:static md:w-1/4 md:translate-x-0 md:shadow-none backdrop-blur-md">
-            
+
             {/* New Chat Button */}
             <button
                 onClick={onNewChat}
                 className="flex items-center justify-center w-full p-3 mb-4 text-white bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg text-sm font-medium transform hover:scale-[1.02]"
             >
-                <Plus className="w-4 h-4 mr-2" /> New Chat
+                <PlusCircle className="w-4 h-4 mr-2" /> New Chat
             </button>
 
             {/* Image Usage Stats Box */}
@@ -80,8 +80,8 @@ const ChatHistory = ({
                     </span>
                 </div>
                 <div className="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
-                    <div 
-                        className={`h-1.5 rounded-full transition-all duration-500 ${isLimitReached ? 'bg-red-500' : 'bg-purple-500'}`} 
+                    <div
+                        className={`h-1.5 rounded-full transition-all duration-500 ${isLimitReached ? 'bg-red-500' : 'bg-purple-500'}`}
                         style={{ width: `${usagePercentage}%` }}
                     ></div>
                 </div>
@@ -103,7 +103,7 @@ const ChatHistory = ({
             </div>
 
             <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 mt-2 px-1">Recent Chats</h2>
-            
+
             {/* Chat List */}
             <div className="flex-grow overflow-y-auto custom-scrollbar pr-1 -mr-2">
                 {isLoading && (
@@ -119,14 +119,13 @@ const ChatHistory = ({
                 )}
                 <ul className="space-y-1">
                     {filteredHistory.map(chat => (
-                        <li 
-                            key={chat.id} 
+                        <li
+                            key={chat.id}
                             onClick={() => onSelectChat(chat.id)}
-                            className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border border-transparent ${
-                                activeChatId === chat.id 
-                                    ? 'bg-purple-900/40 border-purple-500/30' 
+                            className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all border border-transparent ${activeChatId === chat.id
+                                    ? 'bg-purple-900/40 border-purple-500/30'
                                     : 'hover:bg-gray-800 hover:border-gray-700'
-                            }`}
+                                }`}
                         >
                             <div className="flex flex-col flex-grow min-w-0 mr-2">
                                 <span className={`truncate text-sm ${activeChatId === chat.id ? 'text-white font-medium' : 'text-gray-300'}`}>
@@ -145,7 +144,7 @@ const ChatHistory = ({
                                     )}
                                 </div>
                             </div>
-                            
+
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
@@ -385,7 +384,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
             const limit = getImageLimit();
             // The new total will be (currentTotal - freedImages)
             // But for the user message, we just want to say "X slots freed".
-            
+
             if (freedImages > 0) {
                 setToastMessage(`Chat deleted. ${freedImages} image slot${freedImages > 1 ? 's' : ''} freed!`);
             } else {
@@ -426,10 +425,10 @@ function NutriBotApp({ isAuthenticated, userId }) {
         // ... (Keep existing prompt logic) ...
         // Re-injecting simple prompt logic for context:
         if (userProfile && userProfile.name) {
-             const profileContext = `The user's name is ${userProfile.name}...`;
-             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
+            const profileContext = `The user's name is ${userProfile.name}...`;
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
         } else {
-             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase }] });
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase }] });
         }
 
         let payload;
@@ -684,6 +683,17 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                 <button onClick={() => setIsHistoryVisible(true)} className="text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors" title="View Chat History">
                                     <Search className="w-4 h-4 md:w-5 h-5" />
                                 </button>
+
+                            )}
+                            {isAuthenticated && (
+                                <button
+                                    onClick={() => setIsHistoryVisible(true)}
+                                   className="text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors">
+                                    <Plus className="w-4 h-4 md:w-5 h-5" />
+                                
+                                </button>
+
+
                             )}
                             <span>Add or Search</span>
                         </div>
