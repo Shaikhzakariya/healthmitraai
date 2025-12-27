@@ -209,6 +209,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
  const handleSubmit = async (e) => {
   e.preventDefault();
   setError('');
+  
   if (!isVerified) {
     setError("Please verify your phone number first.");
     return;
@@ -217,16 +218,21 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setError("Passwords do not match.");
     return;
   }
-  if (!name.trim() || !city.trim() || !email.trim()) {
+  if (!name.trim() || !email.trim() || !phone.trim() || !city.trim()) {
     setError("Please fill in all required fields.");
     return;
   }
 
   setLoading(true);
   try {
-    // Removed redundant checkUserExists call here
-    // Firebase will throw auth/email-already-in-use if needed
-    await onRegister(email.trim(), password, name.trim(), phone, city.trim(), plan);
+    await onRegister(
+      email.trim(),
+      password,
+      name.trim(),
+      phone.trim(),           // ← Ensure phone is trimmed and passed
+      city.trim(),            // ← Ensure city is trimmed and passed
+      plan
+    );
   } catch (err) {
     if (err.code === 'auth/email-already-in-use') {
       setError('This email is already registered. Please log in instead.');
