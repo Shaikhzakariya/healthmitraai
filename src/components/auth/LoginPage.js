@@ -182,7 +182,7 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
       </form>
 
       <div className="mt-4 text-sm text-gray-400">
-        <button onClick={() => setShowForgotModal(true)} className="text-yellow-400 hover:text-yellow-300 underline">
+        <button onClick={() => setShowForgotModal(true)} className="text-red-400 hover:text-red-300 underline">
           Forgot Password?
         </button>
         <br /><br />

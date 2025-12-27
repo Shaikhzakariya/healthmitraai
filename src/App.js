@@ -8,7 +8,7 @@ import {
   GoogleAuthProvider,
   signOut,
   updateProfile,
-  applyActionCode, // ← Added for email verification link handling
+  applyActionCode,
 } from "firebase/auth";
 import {
   doc,
@@ -53,7 +53,12 @@ import {
   Images,
   AlertTriangle,
   GlassWater,
-  ScanText
+  ScanText,
+  Phone,
+  CheckCircle2,
+  Star,
+  Crown,
+  Clock 
 } from "lucide-react";
 import { motion, AnimatePresence } from 'framer-motion';
 import { auth, db } from "./firebase/config";
@@ -126,6 +131,46 @@ const loadingItems = [
   { icon: <Activity className="w-16 h-16 text-blue-500" />, text: "Activity" }
 ];
 
+// --- PlanCard Component ---
+const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) => (
+  <div
+    onClick={onClick}
+    className={`relative w-full p-4 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
+      selected 
+        ? 'border-purple-500 bg-purple-50 shadow-md' 
+        : 'border-gray-300 bg-white hover:bg-gray-50'
+    }`}
+  >
+    {selected && (
+      <div className="absolute -top-2 -right-2 w-5 h-5 bg-purple-500 rounded-full flex items-center justify-center border-2 border-white">
+        <Check className="w-3 h-3 text-white" />
+      </div>
+    )}
+    
+    <div className="flex items-center mb-2">
+      {Icon && (
+        <div className="bg-purple-100 p-1.5 rounded-full mr-2">
+          <Icon className="w-4 h-4 text-purple-600" />
+        </div>
+      )}
+      <h3 className="text-base font-bold text-gray-900">{title}</h3>
+    </div>
+
+    <p className="text-xs font-medium text-purple-600 mb-2">
+      Max {tokens.toLocaleString()} Tokens
+    </p>
+    
+    <ul className="text-[10px] text-gray-600 space-y-1">
+      {features.map((f, i) => (
+        <li key={i} className="flex items-start space-x-1">
+          <Check className="w-3 h-3 text-green-600 flex-shrink-0" />
+          <span>{f}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 // === LOGOUT CONFIRM MODAL ===
 const LogoutConfirmModal = ({ isOpen, onClose, onConfirm }) => {
   if (!isOpen) return null;
@@ -163,6 +208,241 @@ const LogoutConfirmModal = ({ isOpen, onClose, onConfirm }) => {
   );
 };
 
+// === UPDATED: Complete Profile Modal ===
+const CompleteProfileModal = ({ user, db, onComplete }) => {
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [plan, setPlan] = useState("Basic"); // Default, but user can change
+  const [otp, setOtp] = useState("");
+  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [verificationId, setVerificationId] = useState("");
+  const [loading, setLoading] = useState(false);
+  
+  // OTP Timers
+  const [otpExpiryTime, setOtpExpiryTime] = useState(0); 
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Local state for inline feedback
+  const [message, setMessage] = useState({ type: "", text: "" });
+
+  // Timer Logic
+  useEffect(() => {
+    let timer;
+    if (isOtpSent && otpExpiryTime > 0) {
+      timer = setTimeout(() => setOtpExpiryTime(prev => prev - 1), 1000);
+    } else if (otpExpiryTime === 0 && isOtpSent) {
+      setMessage({ type: "error", text: "OTP expired. Please resend." });
+    }
+    return () => clearTimeout(timer);
+  }, [otpExpiryTime, isOtpSent]);
+
+  useEffect(() => {
+    let timer;
+    if (resendCooldown > 0) {
+      timer = setTimeout(() => setResendCooldown(prev => prev - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const handleSendOtp = async () => {
+    setMessage({ type: "", text: "" });
+
+    if (!phone || phone.length !== 10) {
+      setMessage({ type: "error", text: "Please enter a valid 10-digit phone number." });
+      return;
+    }
+
+    if (resendCooldown > 0) {
+      setMessage({ type: "error", text: `Please wait ${resendCooldown}s before resending.` });
+      return;
+    }
+    
+    setLoading(true);
+    try {
+      const usersRef = collection(db, "users");
+      const q = query(usersRef, where("phone", "==", phone));
+      const snapshot = await getDocs(q);
+      
+      if (!snapshot.empty) {
+         setMessage({ type: "error", text: "This phone number is already linked to another account." });
+         setLoading(false);
+         return;
+      }
+
+      const response = await fetch('/.netlify/functions/sendWhatsappOtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok && data.success) {
+        setVerificationId(data.verificationId);
+        setIsOtpSent(true);
+        setOtpExpiryTime(60); 
+        setResendCooldown(30); 
+        setMessage({ type: "success", text: "OTP sent! Check your WhatsApp." });
+      } else {
+        setMessage({ type: "error", text: data.error || "Failed to send OTP." });
+      }
+    } catch (e) {
+      console.error("OTP Error:", e);
+      setMessage({ type: "error", text: "Network error. Please try again." });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyAndSave = async () => {
+     setMessage({ type: "", text: "" });
+     if (!otp) return setMessage({ type: "error", text: "Please enter the OTP." });
+     if (!city) return setMessage({ type: "error", text: "Please enter your City." });
+     if (otpExpiryTime === 0) return setMessage({ type: "error", text: "OTP expired. Please resend." });
+     
+     setLoading(true);
+     try {
+      const response = await fetch('/.netlify/functions/verifyWhatsappOtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp, verificationId }),
+      });
+      const data = await response.json();
+      
+      if (response.ok && data.responseCode === 200 && data.data?.verificationStatus === 'VERIFICATION_COMPLETED') {
+          
+          // 1. Calculate new limits
+          let maxTokens = 100000;
+          if (plan === 'Premium') maxTokens = 250000;
+          else if (plan === 'Royal') maxTokens = 500000;
+
+          // 2. Save to Firestore
+          const userRef = doc(db, "users", user.uid);
+          await updateDoc(userRef, {
+              phone: phone,
+              city: city,
+              membershipPlan: plan, // Overwrite the default 'Basic'
+              maxTokens: maxTokens
+          });
+
+          // 3. Callback to update App.js State IMMEDIATELY
+          onComplete(plan, maxTokens); 
+      } else {
+          setMessage({ type: "error", text: "Invalid OTP." });
+      }
+     } catch(e) {
+         setMessage({ type: "error", text: "Verification failed. Please try again." });
+     } finally {
+         setLoading(false);
+     }
+  };
+
+  return (
+      <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60] overflow-y-auto">
+          <div className="bg-white p-6 rounded-2xl shadow-2xl w-full max-w-md animate-fadeIn my-auto">
+              <div className="flex justify-center mb-4">
+                  <div className="bg-purple-100 p-3 rounded-full">
+                      <UserPlus className="w-8 h-8 text-purple-600" />
+                  </div>
+              </div>
+              <h2 className="text-2xl font-bold text-center text-gray-800 mb-2">Complete Profile</h2>
+              <p className="text-center text-gray-500 mb-6 text-sm">Verify details to continue.</p>
+              
+              {message.text && (
+                <div className={`mb-4 p-3 rounded-lg text-xs font-medium flex items-center gap-2 ${
+                  message.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'
+                }`}>
+                  {message.type === 'error' ? <AlertTriangle className="w-4 h-4"/> : <CheckCircle2 className="w-4 h-4"/>}
+                  {message.text}
+                </div>
+              )}
+              
+              <div className="space-y-4">
+                  {/* Plan Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Select Plan</label>
+                    <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto pr-1">
+                        <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} />
+                        <PlanCard title="Premium" tokens={250000} features={["AI Assistant", "Meal Planner"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} />
+                        <PlanCard title="Royal" tokens={500000} features={["Full Access", "Priority Support"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+                    <input 
+                        value={city} 
+                        onChange={e => setCity(e.target.value)} 
+                        placeholder="Enter your city"
+                        className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                    <div className="flex gap-2">
+                        <input 
+                            value={phone} 
+                            onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} 
+                            placeholder="10-digit number"
+                            className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                            disabled={isOtpSent}
+                        />
+                        {!isOtpSent && (
+                            <button 
+                                type="button" 
+                                onClick={handleSendOtp} 
+                                disabled={loading || phone.length !== 10}
+                                className="bg-purple-600 hover:bg-purple-700 text-white px-4 rounded-xl font-medium disabled:opacity-50 transition-colors whitespace-nowrap"
+                            >
+                                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send OTP"}
+                            </button>
+                        )}
+                    </div>
+                  </div>
+                  
+                  {isOtpSent && (
+                      <div className="animate-fadeIn">
+                        <label className="block text-sm font-medium text-gray-700 mb-1 mt-2">Enter OTP</label>
+                        <input 
+                            value={otp} 
+                            onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))} 
+                            placeholder="Enter 4-digit OTP"
+                            className="w-full p-3 rounded-xl border border-purple-300 focus:ring-2 focus:ring-purple-500 outline-none"
+                        />
+                        
+                        {/* Timer & Resend */}
+                        <div className="flex justify-between items-center mt-2 text-xs">
+                            <div className="flex items-center gap-1 text-gray-600">
+                                <Clock className="w-3 h-3" />
+                                <span>Expires in {otpExpiryTime}s</span>
+                            </div>
+                            <button 
+                                type="button"
+                                onClick={handleSendOtp}
+                                disabled={resendCooldown > 0 || loading}
+                                className={`font-medium ${resendCooldown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-purple-600 hover:underline'}`}
+                            >
+                                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend OTP"}
+                            </button>
+                        </div>
+
+                        <button 
+                            type="button"
+                            onClick={handleVerifyAndSave}
+                            disabled={loading || otpExpiryTime === 0}
+                            className="w-full mt-4 bg-green-600 hover:bg-green-700 text-white p-3 rounded-xl font-bold shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <> <CheckCircle2 className="w-5 h-5" /> Verify & Save </>}
+                        </button>
+                      </div>
+                  )}
+              </div>
+          </div>
+      </div>
+  );
+};
+
 const App = () => {
   const [userId, setUserId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -174,6 +454,9 @@ const App = () => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [themeColor, setThemeColor] = useState("blue");
   const [loadingIndex, setLoadingIndex] = useState(0);
+
+  // === NEW STATE: Profile Completion Check ===
+  const [isProfileComplete, setIsProfileComplete] = useState(true);
 
   const [userPlan, setUserPlan] = useState('Basic');
   const [totalTokensUsed, setTotalTokensUsed] = useState(0);
@@ -417,6 +700,13 @@ const App = () => {
           // phone and city can only be from registration, so if missing, they stay null
         });
 
+        // === Check for Incomplete Profile (e.g., Google Sign-In) ===
+        if (!profileData.phone || !profileData.city) {
+            setIsProfileComplete(false);
+        } else {
+            setIsProfileComplete(true);
+        }
+
         setIsAuthenticated(true);
         setUserId(user.uid);
         setCurrentPage("dashboard");
@@ -430,6 +720,7 @@ const App = () => {
         setUserPlan('Basic');
         setTotalTokensUsed(0);
         setMaxTokens(100000);
+        setIsProfileComplete(true); // Reset to avoid showing modal on login page
       }
       setLoading(false);
     });
@@ -649,6 +940,20 @@ const App = () => {
           onClose={closeLogoutModal}
           onConfirm={confirmLogout}
         />
+
+        {/* Show Modal if profile is incomplete (e.g. Google Login missing Phone/City) */}
+        {isAuthenticated && !isProfileComplete && (
+            <CompleteProfileModal
+                user={auth.currentUser}
+                db={db}
+                onComplete={(newPlan, newTokens) => {
+                    setIsProfileComplete(true);
+                    // CRITICAL FIX: Update state IMMEDIATELY so UI reflects the change
+                    setUserPlan(newPlan);
+                    setMaxTokens(newTokens);
+                }}
+            />
+        )}
       </div>
     </AppContext.Provider>
   );

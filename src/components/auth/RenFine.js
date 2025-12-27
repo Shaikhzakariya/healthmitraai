@@ -1,409 +1,657 @@
-import React, { useState } from 'react';
-import { 
-  UserPlus, Check, User, Star, Crown, 
-  Loader2, CheckCircle2, AlertCircle, X, LogIn
-} from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithPopup,
+  GoogleAuthProvider,
+  signOut,
+  updateProfile,
+  applyActionCode, // ← Added for email verification link handling
+} from "firebase/auth";
+import {
+  doc,
+  setDoc,
+  getDoc,
+  serverTimestamp,
+  increment,
+  updateDoc,
+  collection,
+  query,
+  where,
+  getDocs
+} from "firebase/firestore";
+import {
+  Calendar,
+  Utensils,
+  Activity,
+  Droplet,
+  History,
+  Home,
+  Loader2,
+  Camera,
+  Target,
+  Trophy,
+  Bot,
+  UserPlus,
+  LogIn,
+  LogOut,
+  BarChart2,
+  Pill,
+  BrainCircuit,
+  MessageSquare,
+  X,
+  Menu,
+  Check,
+  User,
+  Flame,
+  Apple,
+  Candy,
+  Drumstick,
+  Carrot,
+  Images,
+  AlertTriangle,
+  GlassWater,
+  ScanText
+} from "lucide-react";
+import { motion, AnimatePresence } from 'framer-motion';
+import { auth, db } from "./firebase/config";
+import AppContext from "./contexts/AppContext";
+import LoginPage from "./components/auth/LoginPage";
+import RegisterPage from "./components/auth/RegisterPage";
+import ProfilePage from "./components/pages/ProfilePage";
+import CustomModal from "./components/common/CustomModal";
+import Dashboard from "./components/pages/Dashboard";
+import GlucoseTracker from "./components/common/GlucoseTracker";
+import FoodTracker from "./components/common/FoodTracker";
+import ExerciseTracker from "./components/common/ExerciseTracker";
+import HistoryPage from "./components/common/HistoryPage";
+import ImageAnalysis from "./components/common/ImageAnalysis";
+import ImageAnalysisHistory from "./components/common/ImageAnalysisHistory";
+import GoalsPage from "./components/common/GoalsPage";
+import NutriBotApp from "./components/chat/NutriBotApp";
+import MedicationTracker from "./components/pages/MedicationTracker/MedicationTracker";
+import MealPlannerPage from "./components/pages/MealPlannerPage";
+import AI_Coach from "./components/pages/AI_CoachPage";
+import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
+import SymptomTracker from "./components/common/SmyptomTracker";
+import HydrationTracker from "./components/common/HydrationTracker";
+import ChallengesPage from "./components/pages/ChallengesPage";
+import LabelDecrypter from "./components/chat/features/LabelDecrypter";
 
-// --- PlanCard Component ---
-const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) => (
-    <div
-        onClick={onClick}
-        className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
-            selected 
-                ? 'border-purple-500 bg-purple-50 shadow-md' 
-                : 'border-gray-300 bg-white hover:bg-gray-50'
-        }`}
-    >
-        {selected && (
-            <div className="absolute -top-3 -right-3 w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center border-2 border-white">
-                <Check className="w-4 h-4 text-white" />
-            </div>
-        )}
-        
-        <div className="flex items-center mb-3">
-            {Icon && (
-                <div className="bg-purple-100 p-2 rounded-full mr-3">
-                    <Icon className="w-5 h-5 text-purple-600" />
-                </div>
-            )}
-            <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+// Theme presets (unchanged)
+const themeColors = [
+  { name: "blue", color: "bg-blue-500" },
+  { name: "green", color: "bg-green-500" },
+  { name: "indigo", color: "bg-indigo-500" },
+  { name: "rose", color: "bg-rose-500" },
+  { name: "amber", color: "bg-amber-500" },
+];
+const themeHexColors = {
+  blue: { thumb: "#60a5fa", hover: "#3b82f6" },
+  green: { thumb: "#4ade80", hover: "#22c55e" },
+  indigo: { thumb: "#818cf8", hover: "#6366f1" },
+  rose: { thumb: "#f472b6", hover: "#e11d48" },
+  amber: { thumb: "#fbbf24", hover: "#f59e0b" },
+};
+const getThemeHeaderClass = (color) => ({
+  blue: "from-blue-600 to-blue-800",
+  green: "from-green-600 to-green-800",
+  indigo: "from-indigo-600 to-indigo-800",
+  rose: "from-rose-600 to-rose-800",
+  amber: "from-amber-600 to-amber-800",
+}[color] || "from-blue-600 to-blue-800");
+const getThemeTextClass = (color) => ({
+  blue: "text-blue-600",
+  green: "text-green-600",
+  indigo: "text-indigo-600",
+  rose: "text-rose-600",
+  amber: "text-amber-600",
+}[color] || "text-blue-600");
+const getThemeBgClass = (color) => ({
+  blue: "bg-blue-50",
+  green: "bg-green-50",
+  indigo: "bg-indigo-50",
+  rose: "bg-rose-50",
+  amber: "bg-amber-50",
+}[color] || "bg-blue-50");
+
+const loadingItems = [
+  { icon: <Carrot className="w-16 h-16 text-orange-400" />, text: "Vitamins" },
+  { icon: <Apple className="w-16 h-16 text-green-500" />, text: "Carbs" },
+  { icon: <Candy className="w-16 h-16 text-rose-500" />, text: "Sugars" },
+  { icon: <Flame className="w-16 h-16 text-orange-500" />, text: "Calories" },
+  { icon: <Drumstick className="w-16 h-16 text-yellow-700" />, text: "Protein" },
+  { icon: <Activity className="w-16 h-16 text-blue-500" />, text: "Activity" }
+];
+
+// === LOGOUT CONFIRM MODAL ===
+const LogoutConfirmModal = ({ isOpen, onClose, onConfirm }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-sm p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-3 bg-orange-100 rounded-full">
+            <LogOut className="w-6 h-6 text-orange-600" />
+          </div>
+          <h3 className="text-xl font-bold text-gray-800 dark:text-white">Logout?</h3>
         </div>
 
-        <p className="text-sm font-medium text-purple-600 mb-3">
-            Max {tokens.toLocaleString()} AI Tokens
+        <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">
+          Are you sure you want to log out? You'll need to sign in again to access your data.
         </p>
-        
-        <ul className="text-xs text-gray-600 space-y-2">
-            {features.map((f, i) => (
-                <li key={i} className="flex items-start space-x-2">
-                    <Check className="w-3 h-3 text-green-600 flex-shrink-0 mt-0.5" />
-                    <span>{f}</span>
-                </li>
-            ))}
-        </ul>
-    </div>
-);
 
-const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
-    // --- Form States ---
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
-    const [city, setCity] = useState('');
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [plan, setPlan] = useState('Basic');
-    
-    // --- Verification States ---
-    const [otp, setOtp] = useState('');
-    const [isOtpSent, setIsOtpSent] = useState(false);
-    const [isVerified, setIsVerified] = useState(false);
-    const [verificationId, setVerificationId] = useState('');
-    
-    // --- UI States ---
-    const [error, setError] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [otpLoading, setOtpLoading] = useState(false);
-
-    // --- Reset phone verification ---
-    const handleResetPhone = () => {
-        setIsVerified(false);
-        setIsOtpSent(false);
-        setOtp('');
-        setVerificationId('');
-        setError('');
-    };
-
-    // --- Send OTP with pre-existence check ---
-    const handleSendOtp = async (e) => {
-        e.preventDefault();
-        
-        if (!phone || phone.length !== 10) {
-            setError('Please enter a valid 10-digit phone number.');
-            return;
-        }
-        
-        setOtpLoading(true);
-        setError('');
-
-        try {
-            const checkResponse = await fetch('/.netlify/functions/checkUserExists', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, email: email.trim() || null }),
-            });
-            
-            const checkData = await checkResponse.json();
-
-            if (checkData.exists) {
-                setError(checkData.message || 'This phone number or email is already registered.');
-                setOtpLoading(false);
-                return; 
-            }
-
-            // Send OTP only if user is new
-            const response = await fetch('/.netlify/functions/sendWhatsappOtp', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok && data.success && data.verificationId) {
-                setVerificationId(data.verificationId);
-                setIsOtpSent(true);
-                setError('');
-            } else {
-                setError(data.error || 'Failed to send OTP. Please try again.');
-            }
-
-        } catch (err) {
-            console.error("OTP Process Error:", err);
-            setError('Network error. Please check your connection and try again.');
-        } finally {
-            setOtpLoading(false);
-        }
-    };
-
-    // --- Verify OTP ---
-    const handleVerifyOtp = async (e) => {
-        e.preventDefault();
-        if (!otp || otp.length !== 4) {
-            setError('Please enter the complete 4-digit OTP.');
-            return;
-        }
-
-        setOtpLoading(true);
-        setError('');
-        try {
-            const response = await fetch('/.netlify/functions/verifyWhatsappOtp', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, otp, verificationId }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok && data.responseCode === 200 && data.data?.verificationStatus === 'VERIFICATION_COMPLETED') {
-                setIsVerified(true);
-                setIsOtpSent(false);
-                setError('');
-            } else {
-                setError(data.message || 'Invalid or expired OTP. Please try again.');
-            }
-        } catch (err) {
-            setError('Verification failed. Please try again.');
-        } finally {
-            setOtpLoading(false);
-        }
-    };
-
-    // --- Final Submit with double-check ---
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setError('');
-        
-        if (!isVerified) {
-            setError("Please verify your phone number first.");
-            return;
-        }
-        if (password !== confirmPassword) {
-            setError("Passwords do not match.");
-            return;
-        }
-        if (!name.trim() || !city.trim() || !email.trim()) {
-            setError("Please fill in all required fields.");
-            return;
-        }
-
-        setLoading(true);
-
-        try {
-            // Final safety check before registration
-            const checkResponse = await fetch('/.netlify/functions/checkUserExists', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim(), phone }),
-            });
-
-            const checkData = await checkResponse.json();
-
-            if (checkData.exists) {
-                setError(checkData.message || 'This email or phone is already registered.');
-                setLoading(false);
-                return;
-            }
-
-            await onRegister(email.trim(), password, name.trim(), phone, city.trim(), plan);
-
-        } catch (err) {
-            setError(err.message || 'Registration failed. Please try again.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const showLoginLink = error && (
-        error.toLowerCase().includes('exists') || 
-        error.toLowerCase().includes('registered') || 
-        error.toLowerCase().includes('already')
-    );
-
-    return (
-        <div className="min-h-screen bg-gray-100 text-gray-900 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-            <div className="w-full max-w-md mx-auto">
-                <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-xl">
-                    
-                    <div className="text-center mb-8">
-                        <div className="flex justify-center mb-4">
-                            <div className="bg-green-100 p-4 rounded-full">
-                                <UserPlus className="w-12 h-12 text-green-600" />
-                            </div>
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600 tracking-wide">
-                            Create Account
-                        </h2>
-                        <p className="text-gray-500 mt-2">Start your health journey today.</p>
-                    </div>
-
-                    {error && (
-                        <div className="bg-red-100/80 border border-red-300 text-red-700 p-3 rounded-lg mb-6 text-sm flex items-center justify-between animate-fadeIn">
-                            <div className="flex items-center gap-2">
-                                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                <span>{error}</span>
-                            </div>
-                            {showLoginLink && (
-                                <button 
-                                    onClick={() => onNavigate('login')}
-                                    className="text-xs font-bold underline hover:text-red-900 whitespace-nowrap"
-                                >
-                                    Login now →
-                                </button>
-                            )}
-                        </div>
-                    )}
-
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        
-                        <div className="space-y-4">
-                            <input
-                                type="text"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="Full Name"
-                                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                required
-                            />
-
-                            <input
-                                type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="Email Address"
-                                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                required
-                            />
-
-                            {/* PHONE VERIFICATION SECTION */}
-                            <div className="relative">
-                                {isVerified ? (
-                                    <div className="flex items-center gap-2">
-                                        <div className="relative w-full">
-                                            <input
-                                                type="tel"
-                                                value={phone}
-                                                disabled
-                                                className="w-full p-3 pl-10 rounded-xl bg-green-50 border-2 border-green-400 text-green-800 font-bold focus:outline-none"
-                                            />
-                                            <CheckCircle2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-green-600" />
-                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-green-600 uppercase tracking-wider">Verified</span>
-                                        </div>
-                                        <button 
-                                            type="button" 
-                                            onClick={handleResetPhone}
-                                            className="p-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
-                                            title="Change phone number"
-                                        >
-                                            <X className="w-5 h-5" />
-                                        </button>
-                                    </div>
-                                ) : isOtpSent ? (
-                                    <div className="flex items-center gap-2 animate-fadeIn">
-                                        <input
-                                            type="text"
-                                            value={otp}
-                                            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                            placeholder="Enter 4-digit OTP"
-                                            className="w-full p-3 rounded-xl bg-white border-2 border-purple-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                            maxLength={4}
-                                            autoFocus
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleVerifyOtp}
-                                            disabled={otpLoading || otp.length !== 4}
-                                            className="px-5 py-3 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md"
-                                        >
-                                            {otpLoading ? <Loader2 className="animate-spin w-5 h-5" /> : 'Verify'}
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="relative">
-                                        <input
-                                            type="tel"
-                                            value={phone}
-                                            onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                                            placeholder="Phone Number (10 digits)"
-                                            className="w-full p-3 pr-24 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                            maxLength={10}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={handleSendOtp}
-                                            disabled={otpLoading || phone.length !== 10}
-                                            className="absolute right-1 top-1 bottom-1 px-4 bg-purple-100 text-purple-700 text-sm font-bold rounded-lg hover:bg-purple-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                                        >
-                                            {otpLoading ? <Loader2 className="animate-spin w-4 h-4" /> : 'Send OTP'}
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-
-                            <input
-                                type="text"
-                                value={city}
-                                onChange={(e) => setCity(e.target.value)}
-                                placeholder="City"
-                                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                required
-                            />
-                        </div>
-
-                        <div className="space-y-3 pt-2">
-                            <label className="block text-sm font-medium text-gray-700 text-left mb-2">
-                                Choose your plan:
-                            </label>
-                            <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI features"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} />
-                            <PlanCard title="Premium" tokens={250000} features={["All Basic features", "AI Assistant, Meal Planner", "Medication Reminders"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} />
-                            <PlanCard title="Royal" tokens={500000} features={["All Premium features", "Full access to AI tools"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} />
-                        </div>
-
-                        <div className="space-y-4">
-                            <input
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Create Password"
-                                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                required
-                            />
-                            <input
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                placeholder="Confirm Password"
-                                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-300"
-                                required
-                            />
-                        </div>
-                        
-                        <div className="space-y-6 pt-2">
-                            <button
-                                type="submit"
-                                disabled={loading || !isVerified}
-                                className="w-full bg-gradient-to-r from-green-600 to-teal-500 text-white p-3 rounded-xl shadow-lg hover:from-green-700 hover:to-teal-600 transition-all duration-300 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {loading ? <Loader2 className="animate-spin w-5 h-5 mx-auto" /> : 'Complete Registration'}
-                            </button>
-
-                            <div className="flex items-center">
-                                <div className="flex-grow border-t border-gray-300"></div>
-                                <span className="flex-shrink mx-4 text-gray-500 text-sm">OR</span>
-                                <div className="flex-grow border-t border-gray-300"></div>
-                            </div>
-                            
-                            <button 
-                                type="button" 
-                                onClick={() => onGoogleLogin(plan)} 
-                                className="w-full flex items-center justify-center p-3 rounded-xl bg-white text-gray-700 border border-gray-300 shadow-sm hover:bg-gray-50 transition-all duration-300 font-bold"
-                            >
-                                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google logo" className="w-5 h-5 mr-3" />
-                                Sign up with Google
-                            </button>
-                        </div>
-                    </form>
-
-                    <p className="text-sm text-center text-gray-500 mt-8">
-                        Already have an account? {' '}
-                        <button type="button" onClick={() => onNavigate('login')} className="font-medium text-purple-600 hover:text-purple-500 underline">
-                            Sign in here
-                        </button>
-                    </p>
-                </div>
-            </div>
+        <div className="flex gap-3 justify-end">
+          <button
+            onClick={onClose}
+            className="px-5 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className="px-6 py-2 bg-gradient-to-r from-orange-600 to-red-600 text-white font-bold rounded-lg hover:from-orange-700 hover:to-red-700 transition"
+          >
+            Logout
+          </button>
         </div>
-    );
+      </div>
+    </div>
+  );
 };
 
-export default RegisterPage;
+const App = () => {
+  const [userId, setUserId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState("login");
+  const [showModal, setShowModal] = useState(false);
+  const [modalContent, setModalContent] = useState("");
+  const [modalAction, setModalAction] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [themeColor, setThemeColor] = useState("blue");
+  const [loadingIndex, setLoadingIndex] = useState(0);
+
+  const [userPlan, setUserPlan] = useState('Basic');
+  const [totalTokensUsed, setTotalTokensUsed] = useState(0);
+  const [maxTokens, setMaxTokens] = useState(100000);
+
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  const openLogoutModal = () => setShowLogoutModal(true);
+  const closeLogoutModal = () => setShowLogoutModal(false);
+  const confirmLogout = async () => {
+    closeLogoutModal();
+    await signOut(auth);
+  };
+
+  // Loading animation
+  useEffect(() => {
+    let interval;
+    if (loading) {
+      interval = setInterval(() => {
+        setLoadingIndex(prevIndex => (prevIndex + 1) % loadingItems.length);
+      }, 1800);
+    }
+    return () => clearInterval(interval);
+  }, [loading]);
+
+  // IMPROVED: Robust profile creation & update to prevent data loss
+  const ensureUserProfile = async (user, registrationData = {}) => {
+    const userDocRef = doc(db, `users/${user.uid}`);
+    const userDocSnap = await getDoc(userDocRef);
+
+    let profileData;
+    let needsUpdate = false;
+    const updates = {};
+
+    if (!userDocSnap.exists()) {
+      const membershipPlan = registrationData.plan || 'Basic';
+      let maxTokens = 100000;
+      if (membershipPlan === 'Premium') maxTokens = 250000;
+      else if (membershipPlan === 'Royal') maxTokens = 500000;
+
+      profileData = {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: registrationData.name || user.displayName || null,
+        name: registrationData.name?.trim() || null,
+        phone: registrationData.phone?.trim() || null,
+        city: registrationData.city?.trim() || null,
+        totalTokensUsed: 0,
+        provider: user.providerData[0]?.providerId || 'email',
+        createdAt: serverTimestamp(),
+        membershipPlan: membershipPlan,
+        maxTokens: maxTokens,
+      };
+
+      await setDoc(userDocRef, profileData);
+      return profileData;
+    } else {
+      profileData = userDocSnap.data();
+
+      // Fix missing fields (this is the key to preventing disappearance)
+      if (!profileData.name && registrationData.name) {
+        updates.name = registrationData.name.trim();
+        updates.displayName = registrationData.name.trim();
+        needsUpdate = true;
+      }
+      if (!profileData.phone && registrationData.phone) {
+        updates.phone = registrationData.phone.trim();
+        needsUpdate = true;
+      }
+      if (!profileData.city && registrationData.city) {
+        updates.city = registrationData.city.trim();
+        needsUpdate = true;
+      }
+      if (!profileData.membershipPlan && registrationData.plan) {
+        updates.membershipPlan = registrationData.plan;
+        needsUpdate = true;
+      }
+
+      if (needsUpdate) {
+        await updateDoc(userDocRef, updates);
+        profileData = { ...profileData, ...updates };
+      }
+    }
+
+    return profileData;
+  };
+
+  const checkUserExists = async (value, type) => {
+    try {
+      const usersRef = collection(db, "users");
+      const q = query(usersRef, where(type, "==", value));
+      const querySnapshot = await getDocs(q);
+      return !querySnapshot.empty;
+    } catch (error) {
+      console.error("Error checking user existence:", error);
+      return false;
+    }
+  };
+
+  const handleLogin = async (email, password) => {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+
+    if (!user.emailVerified) {
+      await signOut(auth);
+      const error = new Error("Email not verified");
+      error.code = 'auth/email-not-verified';
+      throw error;
+    }
+  };
+
+  const handleResendVerification = async (email, password) => {
+    if (!email || !password) {
+      showCustomModal("Email and password are required.");
+      return;
+    }
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      await sendEmailVerification(userCredential.user, {
+        url: 'https://healthmitrai.netlify.app',
+      });
+      await signOut(auth);
+
+      showCustomModal("Verification email sent successfully! Please check your inbox.");
+    } catch (error) {
+      let message = "Failed to send email.";
+      if (error.code === 'auth/wrong-password') message = "Incorrect password.";
+      else if (error.code === 'auth/user-not-found') message = "No account found with this email.";
+      else if (error.code === 'auth/too-many-requests') message = "Too many requests. Please try again in a few minutes.";
+
+      showCustomModal(`Error: ${message}`);
+      throw error;
+    }
+  };
+
+  const handleRegister = async (email, password, name, phone, city, plan) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      await updateProfile(user, { displayName: name });
+
+      // Save full profile during registration
+      await ensureUserProfile(user, { name, phone, city, plan });
+
+      await sendEmailVerification(user, {
+        url: 'https://healthmitrai.netlify.app',
+      });
+
+      showCustomModal(
+        `Registration successful! 🎉\n\nA verification email has been sent to ${email}.\n\nPlease check your inbox (and spam folder) and click the link to activate your account.`,
+        () => setCurrentPage("login")
+      );
+    } catch (error) {
+      let message = error.message;
+      if (error.code === 'auth/email-already-in-use') {
+        message = 'This email is already registered. Please log in.';
+      }
+      showCustomModal(`Error: ${message}`);
+    }
+  };
+
+  const handleGoogleLogin = async (plan = 'Basic') => {
+    const provider = new GoogleAuthProvider();
+    const userCredential = await signInWithPopup(auth, provider);
+    const user = userCredential.user;
+
+    const profileData = await ensureUserProfile(user, { plan });
+
+    setUserPlan(profileData.membershipPlan || 'Basic');
+    setTotalTokensUsed(profileData.totalTokensUsed || 0);
+    setMaxTokens(profileData.maxTokens || 100000);
+  };
+
+  const updateUserTokens = async (additionalTokens) => {
+    if (!userId) return;
+    try {
+      const userDocRef = doc(db, `users/${userId}`);
+      await updateDoc(userDocRef, {
+        totalTokensUsed: increment(additionalTokens)
+      });
+      setTotalTokensUsed(prev => prev + additionalTokens);
+    } catch (error) {
+      console.error('Error updating tokens:', error);
+    }
+  };
+
+  const showCustomModal = (content, action = null) => {
+    setModalContent(content);
+    setModalAction(() => action);
+    setShowModal(true);
+  };
+
+  const closeCustomModal = () => {
+    setShowModal(false);
+    setModalContent("");
+    setModalAction(null);
+  };
+
+  // ==================== MAIN AUTH LISTENER ====================
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        await user.reload();
+
+        // Handle email verification link
+        const urlParams = new URLSearchParams(window.location.search);
+        const mode = urlParams.get('mode');
+        const oobCode = urlParams.get('oobCode');
+
+        if (mode === 'verifyEmail' && oobCode) {
+          try {
+            await applyActionCode(auth, oobCode);
+            window.history.replaceState({}, document.title, "/");
+            showCustomModal(
+              "Email verified successfully! 🎉\n\nYou can now log in.",
+              () => setCurrentPage("login")
+            );
+          } catch (error) {
+            showCustomModal("Verification failed. The link may be invalid or already used.");
+          }
+        }
+
+        if (!user.emailVerified) {
+          await signOut(auth);
+          setIsAuthenticated(false);
+          setUserId(null);
+          setCurrentPage("login");
+          setUserPlan('Basic');
+          setTotalTokensUsed(0);
+          setMaxTokens(100000);
+          setLoading(false);
+          return;
+        }
+
+        // CRITICAL: Always ensure profile is complete (fixes missing data on login)
+        const profileData = await ensureUserProfile(user, {
+          // Pass any known data (from registration or elsewhere)
+          name: user.displayName || null,
+          // phone and city can only be from registration, so if missing, they stay null
+        });
+
+        setIsAuthenticated(true);
+        setUserId(user.uid);
+        setCurrentPage("dashboard");
+        setUserPlan(profileData.membershipPlan || 'Basic');
+        setTotalTokensUsed(profileData.totalTokensUsed || 0);
+        setMaxTokens(profileData.maxTokens || 100000);
+      } else {
+        setIsAuthenticated(false);
+        setUserId(null);
+        setCurrentPage("login");
+        setUserPlan('Basic');
+        setTotalTokensUsed(0);
+        setMaxTokens(100000);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const allNavLinks = [
+    { page: "dashboard", label: "Dashboard", icon: <Home className="w-5 h-5" /> },
+    { page: "food", label: "Food", icon: <Utensils className="w-5 h-5" /> },
+    { page: "glucose", label: "Glucose", icon: <Droplet className="w-5 h-5" /> },
+    { page: "exercise", label: "Exercise", icon: <Activity className="w-5 h-5" /> },
+    { page: "imageAnalysis", label: "Analyze Food", icon: <Camera className="w-5 h-5" /> },
+    { page: "imageAnalysisHistory", label: "Image Dashboard", icon: <Images className="w-5 h-5" /> },
+    { page: "goals", label: "Goals", icon: <Target className="w-5 h-5" /> },
+    { page: "chatbot", label: "AI Assistant", icon: <Bot className="w-5 h-5" /> },
+    { page: "history", label: "History", icon: <History className="w-5 h-5" /> },
+    { page: "medicationtracker", label: "Meds", icon: <Pill className="w-5 h-5" /> },
+    { page: "mealplannerpage", label: "Meal Plan", icon: <Utensils className="w-5 h-5" /> },
+    { page: "Ai_Coach", label: "AI Coach", icon: <BrainCircuit className="w-5 h-5" /> },
+    { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
+    { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
+    { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+    { page: "Labeldecrypter", label: "LabelDecrypter", icon: <ScanText className="w-5 h-5" /> },
+    { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
+    { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
+  ];
+
+  const navLinks = allNavLinks.filter(link => {
+    if (userPlan === 'Basic') {
+      const hiddenForBasic = ['chatbot', 'mealplannerpage', 'Ai_Coach', 'hydrationTracker', 'symptomTracker', 'challengesPage', 'Labeldecrypter'];
+      return !hiddenForBasic.includes(link.page);
+    }
+    return true;
+  });
+
+  const authLinks = [
+    { page: "login", label: "Login", icon: <LogIn className="w-5 h-5" /> },
+    { page: "register", label: "Register", icon: <UserPlus className="w-5 h-5" /> },
+  ];
+
+  const renderPage = () => {
+    if (!isAuthenticated) {
+      return currentPage === "register" ? (
+        <RegisterPage
+          onNavigate={setCurrentPage}
+          onRegister={handleRegister}
+          onGoogleLogin={(plan) => handleGoogleLogin(plan)}
+          checkUserExists={checkUserExists}
+        />
+      ) : (
+        <LoginPage
+          onNavigate={setCurrentPage}
+          onLogin={handleLogin}
+          onGoogleLogin={() => handleGoogleLogin()}
+          onResendVerification={handleResendVerification}
+        />
+      );
+    }
+
+    switch (currentPage) {
+      case "dashboard": return <Dashboard />;
+      case "glucose": return <GlucoseTracker showCustomModal={showCustomModal} />;
+      case "food": return <FoodTracker showCustomModal={showCustomModal} />;
+      case "exercise": return <ExerciseTracker showCustomModal={showCustomModal} />;
+      case "history": return <HistoryPage showCustomModal={showCustomModal} />;
+      case "medicationtracker": return <MedicationTracker showCustomModal={showCustomModal} />;
+      case "mealplannerpage": return <MealPlannerPage showCustomModal={showCustomModal} />;
+      case "Ai_Coach": return <AI_Coach showCustomModal={showCustomModal} />;
+      case "imageAnalysis": return <ImageAnalysis showCustomModal={showCustomModal} />;
+      case "imageAnalysisHistory": return <ImageAnalysisHistory showCustomModal={showCustomModal} />;
+      case "goals": return <GoalsPage showCustomModal={showCustomModal} />;
+      case "symptomTracker": return <SymptomTracker showCustomModal={showCustomModal} />;
+      case "hydrationTracker": return <HydrationTracker showCustomModal={showCustomModal} />;
+      case "challengesPage": return <ChallengesPage showCustomModal={showCustomModal} />;
+      case "Labeldecrypter": return <LabelDecrypter showCustomModal={showCustomModal} />;
+      case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
+      case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
+      case "contactFeedbackPage": return <ContactFeedbackPage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;
+      default: return <Dashboard />;
+    }
+  };
+
+  const hasExceededLimit = totalTokensUsed >= maxTokens;
+
+  if (loading) {
+    const currentItem = loadingItems[loadingIndex];
+
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-gray-50 to-gray-100 px-4">
+        <div className="text-center space-y-8 max-w-md mx-auto">
+          <motion.h1
+            className={`text-4xl font-bold tracking-wide ${getThemeTextClass(themeColor)}`}
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            Health Mitra
+          </motion.h1>
+          <div className="relative h-28 w-full flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={loadingIndex}
+                className="flex flex-col items-center justify-center space-y-4"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ duration: 0.4, ease: "easeInOut" }}
+              >
+                {currentItem.icon}
+                <p className="text-lg text-gray-600">{currentItem.text}</p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <div className="text-sm text-gray-500 italic pt-4">
+            Tip: A balanced diet is the key to wellness!
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AppContext.Provider value={{
+      db, auth, userId, showCustomModal, isAuthenticated, themeColor, userPlan,
+      updateUserTokens, totalTokensUsed, maxTokens, hasExceededLimit
+    }}>
+      <style>{`
+        :root {
+          --theme-color-thumb: ${themeHexColors[themeColor].thumb};
+          --theme-color-hover: ${themeHexColors[themeColor].hover};
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: var(--theme-color-thumb); border-radius: 10px; border: 2px solid #f1f5f9; transition: background-color 0.3s ease; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background-color: var(--theme-color-hover); }
+      `}</style>
+
+      <div className="min-h-screen flex flex-col font-inter bg-gradient-to-b from-gray-50 to-gray-100 text-gray-800">
+        {/* Side Drawer */}
+        <div className={`fixed inset-0 z-50 flex transition-all duration-500 ${isDrawerOpen ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-full pointer-events-none"}`}>
+          <aside className="relative w-72 max-w-[85vw] bg-white dark:bg-gray-900 shadow-2xl border-r border-gray-200 dark:border-gray-700 rounded-r-3xl flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-4 border-b border-white/30">
+              <h2 className={`text-2xl font-bold mr-2 ${getThemeTextClass(themeColor)}`}>Menu</h2>
+              <div className="flex items-center gap-3">
+                {themeColors.map((theme) => (
+                  <button
+                    key={theme.name}
+                    onClick={() => setThemeColor(theme.name)}
+                    className={`relative w-5 h-5 rounded-full ${theme.color} transition-transform duration-300 shadow-md hover:scale-110 ${themeColor === theme.name ? "ring-2 ring-white scale-110" : "opacity-80"}`}
+                  >
+                    {themeColor === theme.name && (
+                      <Check className="w-4 h-4 text-white absolute inset-0 m-auto" />
+                    )}
+                  </button>
+                ))}
+                <button onClick={() => setIsDrawerOpen(false)} className="p-2 hover:bg-gray-200/40 rounded-full transition">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            <nav className="p-4 flex-1 overflow-y-auto custom-scrollbar">
+              {(isAuthenticated ? navLinks : authLinks).map((link) => (
+                <button
+                  key={link.page}
+                  onClick={() => {
+                    setCurrentPage(link.page);
+                    setIsDrawerOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all duration-200 ${currentPage === link.page
+                    ? `${getThemeBgClass(themeColor)} ${getThemeTextClass(themeColor)} shadow-inner font-semibold`
+                    : "text-gray-600 hover:bg-gray-200/60 hover:shadow-sm"
+                    }`}
+                >
+                  {link.icon}
+                  <span>{link.label}</span>
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <div className="flex-grow bg-black/40 backdrop-blur-sm" onClick={() => setIsDrawerOpen(false)} />
+        </div>
+
+        {/* Header */}
+        <header className={`sticky top-0 z-40 bg-gradient-to-r ${getThemeHeaderClass(themeColor)} text-white p-4 shadow-xl backdrop-blur-xl`}>
+          <div className="container mx-auto flex justify-between items-center">
+            <div className="flex items-center gap-4">
+              <button onClick={() => setIsDrawerOpen(true)} className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition">
+                <Menu className="w-6 h-6" />
+              </button>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-wide">Health Mitra</h1>
+            </div>
+
+            {isAuthenticated && (
+              <button
+                onClick={openLogoutModal}
+                className="p-2 rounded-full bg-white/20 hover:bg-white/30 transition"
+                title="Logout"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-grow container mx-auto sm:px-6 transition-all duration-300">
+          {renderPage()}
+        </main>
+
+        {showModal && (
+          <CustomModal content={modalContent} onConfirm={modalAction} onCancel={closeCustomModal} />
+        )}
+
+        <LogoutConfirmModal
+          isOpen={showLogoutModal}
+          onClose={closeLogoutModal}
+          onConfirm={confirmLogout}
+        />
+      </div>
+    </AppContext.Provider>
+  );
+};
+
+export default App;
