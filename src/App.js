@@ -281,7 +281,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
         setVerificationId(data.verificationId);
         setIsOtpSent(true);
         setOtpExpiryTime(60); 
-        setResendCooldown(30); 
+        setResendCooldown(90); 
         setMessage({ type: "success", text: "OTP sent! Check your WhatsApp." });
       } else {
         setMessage({ type: "error", text: data.error || "Failed to send OTP." });
