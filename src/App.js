@@ -83,6 +83,7 @@ import ContactFeedbackPage from "./components/pages/ContactFeedbackPage";
 import SymptomTracker from "./components/common/SmyptomTracker";
 import HydrationTracker from "./components/common/HydrationTracker";
 import ChallengesPage from "./components/pages/ChallengesPage";
+import DiabeticAnalysis from "./components/pages/DiabeticAnalysis";
 import LabelDecrypter from "./components/chat/features/LabelDecrypter";
 
 // Theme presets (unchanged)
@@ -744,6 +745,7 @@ const App = () => {
     { page: "symptomTracker", label: "Symptoms", icon: <AlertTriangle className="w-5 h-5" /> },
     { page: "hydrationTracker", label: "Hydration", icon: <GlassWater className="w-5 h-5" /> },
     { page: "challengesPage", label: "Challenges", icon: <Trophy className="w-5 h-5" /> },
+    { page: "diabeticAnalysis", label: "DiabeticAnalysis", icon: <Trophy className="w-5 h-5" /> },
     { page: "Labeldecrypter", label: "LabelDecrypter", icon: <ScanText className="w-5 h-5" /> },
     { page: "profile", label: "Profile", icon: <User className="w-5 h-5" /> },
     { page: "contactFeedbackPage", label: "Contact & Feedback", icon: <MessageSquare className="w-5 h-5" /> },
@@ -796,6 +798,7 @@ const App = () => {
       case "symptomTracker": return <SymptomTracker showCustomModal={showCustomModal} />;
       case "hydrationTracker": return <HydrationTracker showCustomModal={showCustomModal} />;
       case "challengesPage": return <ChallengesPage showCustomModal={showCustomModal} />;
+      case "diabeticAnalysis": return <DiabeticAnalysis showCustomModal={showCustomModal} />;
       case "Labeldecrypter": return <LabelDecrypter showCustomModal={showCustomModal} />;
       case "chatbot": return <NutriBotApp isAuthenticated={isAuthenticated} userId={userId} />;
       case "profile": return <ProfilePage showCustomModal={showCustomModal} isAuthenticated={isAuthenticated} userId={userId} />;

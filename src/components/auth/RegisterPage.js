@@ -1,29 +1,11 @@
-// Modified RegisterPage.tsx
-// Changes:
-// 1. Added 'price' to each plan in the PlanCard calls.
-// 2. Defined a plans object with titles, tokens, features, prices, and icons.
-// 3. Updated PlanCard component to display price (added a new <p> for price without changing core structure).
-// 4. In handleSubmit:
-//    - After validation, store form data in sessionStorage (temporarily for payment flow).
-//    - Determine amount based on selected plan.
-//    - If amount > 0, call initiatePayment() which fetches from Netlify function to create Instamojo payment request.
-//    - On success, redirect to Instamojo payment URL.
-//    - If amount === 0 (e.g., Basic plan), directly call onRegister.
-//    - Note: Assumed Basic is free (price: 0), Premium: 499 INR, Royal: 999 INR. You can adjust these.
-// 5. Added error handling for payment initiation.
-// 6. For Google login: Assumed it handles plan similarly; if paid, you may need to initiate payment after Google auth in the parent component.
-// 7. No other structural changes; kept form, OTP, etc., intact.
-// 8. Added a new function initiatePayment().
-// 9. Imported sessionStorage usage (native browser API).
-
 import React, { useState, useEffect } from 'react';
 import {
   UserPlus, Check, User, Star, Crown,
   Loader2, CheckCircle2, AlertCircle, X, Clock
 } from 'lucide-react';
 
-// --- Updated PlanCard Component (added price display) ---
-const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, price }) => (
+// --- PlanCard Component ---
+const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) => (
   <div
     onClick={onClick}
     className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
@@ -49,11 +31,6 @@ const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, pric
 
     <p className="text-sm font-medium text-purple-600 mb-3">
       Max {tokens.toLocaleString()} AI Tokens
-    </p>
-
-    {/* Added price display */}
-    <p className="text-sm font-bold text-green-600 mb-3">
-      {price === 0 ? 'Free' : `₹${price.toLocaleString()}`}
     </p>
     
     <ul className="text-xs text-gray-600 space-y-2">
@@ -92,31 +69,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
-
-  // Define plans with prices (adjust as needed)
-  const plans = {
-    Basic: {
-      title: 'Basic',
-      tokens: 100000,
-      features: ["Core trackers", "Limited AI features"],
-      price: 0, // Free
-      icon: User
-    },
-    Premium: {
-      title: 'Premium',
-      tokens: 250000,
-      features: ["All Basic + AI Assistant", "Meal Planner", "Reminders"],
-      price: 499, // INR
-      icon: Star
-    },
-    Royal: {
-      title: 'Royal',
-      tokens: 500000,
-      features: ["Full AI access", "All future tools"],
-      price: 999, // INR
-      icon: Crown
-    }
-  };
 
   // OTP Timer (60 seconds)
   useEffect(() => {
@@ -254,101 +206,43 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   };
 
-  // --- Initiate Payment ---
-  const initiatePayment = async (formData) => {
-    setLoading(true);
-    setError('');
-    try {
-      const response = await fetch('/.netlify/functions/createInstamojoPayment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          amount: formData.amount,
-          plan: formData.plan,
-          purpose: `Subscription for ${formData.plan} Plan`
-        }),
-      });
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError('');
+  
+  if (!isVerified) {
+    setError("Please verify your phone number first.");
+    return;
+  }
+  if (password !== confirmPassword) {
+    setError("Passwords do not match.");
+    return;
+  }
+  if (!name.trim() || !email.trim() || !phone.trim() || !city.trim()) {
+    setError("Please fill in all required fields.");
+    return;
+  }
 
-      const data = await response.json();
-
-      if (response.ok && data.success && data.payment_url) {
-        // Redirect to Instamojo payment page
-        window.location.href = data.payment_url;
-      } else {
-        setError(data.error || 'Failed to initiate payment. Please try again.');
-      }
-    } catch (err) {
-      console.error('Payment Initiation Error:', err);
-      setError('Network error during payment initiation.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // --- Updated handleSubmit ---
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    
-    if (!isVerified) {
-      setError("Please verify your phone number first.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (!name.trim() || !email.trim() || !phone.trim() || !city.trim()) {
-      setError("Please fill in all required fields.");
-      return;
-    }
-
-    const selectedPlan = plans[plan];
-    const amount = selectedPlan.price;
-
-    // Store form data in sessionStorage (cleared on tab close, secure for temp storage)
-    const formData = {
-      email: email.trim(),
+  setLoading(true);
+  try {
+    await onRegister(
+      email.trim(),
       password,
-      name: name.trim(),
-      phone: phone.trim(),
-      city: city.trim(),
-      plan,
-      amount
-    };
-    sessionStorage.setItem('pendingRegistration', JSON.stringify(formData));
-
-    if (amount > 0) {
-      // Initiate payment for paid plans
-      await initiatePayment(formData);
+      name.trim(),
+      phone.trim(),           // ← Ensure phone is trimmed and passed
+      city.trim(),            // ← Ensure city is trimmed and passed
+      plan
+    );
+  } catch (err) {
+    if (err.code === 'auth/email-already-in-use') {
+      setError('This email is already registered. Please log in instead.');
     } else {
-      // Free plan: directly register
-      setLoading(true);
-      try {
-        await onRegister(
-          formData.email,
-          formData.password,
-          formData.name,
-          formData.phone,
-          formData.city,
-          formData.plan
-        );
-        // Clear sessionStorage after success
-        sessionStorage.removeItem('pendingRegistration');
-      } catch (err) {
-        if (err.code === 'auth/email-already-in-use') {
-          setError('This email is already registered. Please log in instead.');
-        } else {
-          setError(err.message || 'Registration failed. Please try again.');
-        }
-      } finally {
-        setLoading(false);
-      }
+      setError(err.message || 'Registration failed. Please try again.');
     }
-  };
+  } finally {
+    setLoading(false);
+  }
+};
 
   const showLoginLink = error && (
     error.toLowerCase().includes('exists') ||
@@ -469,9 +363,9 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
             <div className="space-y-3 pt-2">
               <label className="block text-sm font-medium text-gray-700 text-left mb-2">Choose your plan:</label>
-              <PlanCard {...plans.Basic} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} />
-              <PlanCard {...plans.Premium} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} />
-              <PlanCard {...plans.Royal} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} />
+              <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI features"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} />
+              <PlanCard title="Premium" tokens={250000} features={["All Basic + AI Assistant", "Meal Planner", "Reminders"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} />
+              <PlanCard title="Royal" tokens={500000} features={["Full AI access", "All future tools"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} />
             </div>
 
             <div className="space-y-4">
