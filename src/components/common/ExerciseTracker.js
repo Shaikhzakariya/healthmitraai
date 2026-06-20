@@ -1,498 +1,607 @@
-// src/components/common/ExerciseTracker.js
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import {
     collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, deleteDoc, serverTimestamp
 } from 'firebase/firestore';
 import {
-    Loader2, Plus, Edit, Trash2, X, HeartPulse, BarChart2, Flame, Timer, Rowing, Activity,
-    Download, Moon, Sun, Zap, Target, Calendar, Clock, Search, User, BarChart
+    Loader2, Plus, Edit, Trash2, Activity, Zap, Calendar, Mic, Sparkles, 
+    BrainCircuit, Lightbulb, ArrowRight, TrendingUp, Timer, Flame, Settings
 } from 'lucide-react';
-
 import {
-  FaRunning, FaWalking, FaBiking, FaSwimmer, FaDumbbell, FaLeaf, FaMusic,
-  FaInfinity, FaFistRaised, FaMountain, FaFootballBall, FaHiking, FaSkiing,
-  FaBasketballBall, FaVolleyballBall, FaTableTennis, FaSeedling
+    FaRunning, FaWalking, FaBiking, FaSwimmer, FaDumbbell, FaLeaf, FaMusic,
+    FaFistRaised, FaHiking, FaBasketballBall, FaFootballBall, FaTableTennis
 } from 'react-icons/fa';
-
 import { GiShuttlecock, GiJumpingRope } from 'react-icons/gi';
-import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend, BarChart as ReBarChart } from 'recharts';
+import {
+    ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip as ReTooltip,
+    CartesianGrid, PieChart as RePieChart, Pie, Cell, Legend
+} from 'recharts';
 
 import Confetti from 'react-confetti';
-import jsPDF from 'jspdf';
-import { saveAs } from 'file-saver';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import AppContext from '../../contexts/AppContext';
 import ExerciseModal from './ExerciseModal.js';
 
 /* --------------------------
-   Activity library (icons + METs)
+   1. MET Library (Scientific Data)
    -------------------------- */
 const ACTIVITY_LIBRARY = [
-    // --- Original Activities ---
-    { name: 'Running', icon: <FaRunning className="w-5 h-5 text-orange-600" />, met: 11.0 },
-    { name: 'Jogging', icon: <FaRunning className="w-5 h-5 text-orange-500" />, met: 7.0 },
-    { name: 'Walking', icon: <FaWalking className="w-5 h-5 text-green-600" />, met: 3.8 },
-    { name: 'Cycling', icon: <FaBiking className="w-5 h-5 text-blue-600" />, met: 7.5 },
-    { name: 'Swimming', icon: <FaSwimmer className="w-5 h-5 text-cyan-600" />, met: 8.0 },
-    { name: 'Weight Lifting', icon: <FaDumbbell className="w-5 h-5 text-red-600" />, met: 5.0 },
-    { name: 'Yoga', icon: <FaLeaf className="w-5 h-5 text-indigo-600" />, met: 2.5 },
-    { name: 'HIIT', icon: <Zap className="w-5 h-5 text-yellow-500" />, met: 12.0 },
-    { name: 'Pilates', icon: <FaLeaf className="w-5 h-5 text-green-700" />, met: 3.0 },
-    { name: 'Dance', icon: <FaMusic className="w-5 h-5 text-pink-600" />, met: 6.0 },
-    { name: 'Jump Rope', icon: <FaInfinity className="w-5 h-5 text-orange-500" />, met: 10.0 },
-    { name: 'Boxing', icon: <FaFistRaised className="w-5 h-5 text-red-700" />, met: 10.0 },
-    { name: 'Climbing', icon: <FaMountain className="w-5 h-5 text-gray-700" />, met: 9.0 },
-    { name: 'Cricket', icon: <FaFootballBall className="w-5 h-5 text-green-700" />, met: 5.0 },
-    { name: 'Skipping', icon: <GiJumpingRope className="w-5 h-5 text-orange-500" />, met: 10.0 },
-    // --- New Additions ---
-    { name: "Stair Climbing", icon: <Activity className="w-5 h-5 text-gray-600" />, met: 9.0 },
-    { name: 'Hiking', icon: <FaHiking className="w-5 h-5 text-green-800" />, met: 6.0 },
-    { name: 'Basketball', icon: <FaBasketballBall className="w-5 h-5 text-orange-700" />, met: 8.0 },
-    { name: 'Soccer', icon: <FaFootballBall className="w-5 h-5 text-gray-900" />, met: 7.0 },
-    { name: 'Tennis', icon: <FaTableTennis className="w-5 h-5 text-lime-500" />, met: 7.0 },
-    { name: 'Volleyball', icon: <FaVolleyballBall className="w-5 h-5 text-yellow-600" />, met: 6.0 },
-    { name: 'Gardening', icon: <FaSeedling className="w-5 h-5 text-green-600" />, met: 3.5 },
-    { name: 'Calisthenics', icon: <Flame className="w-5 h-5 text-red-500" />, met: 6.0 },
-    { name: 'Skiing', icon: <FaSkiing className="w-5 h-5 text-cyan-500" />, met: 7.0 },
-    { name: 'Elliptical', icon: <Activity className="w-5 h-5 text-blue-500" />, met: 5.0 },
-    { name: 'Martial Arts', icon: <FaFistRaised className="w-5 h-5 text-gray-800" />, met: 10.0 },
-    { name: 'Badminton', icon: <GiShuttlecock className="w-5 h-5 text-gray-400" />, met: 7.0 }, // Remember to import FaShuttlecock
+    { name: 'Running', icon: <FaRunning />, met: 9.8, color: '#f97316' },
+    { name: 'Jogging', icon: <FaRunning />, met: 7.0, color: '#fb923c' },
+    { name: 'Walking', icon: <FaWalking />, met: 3.8, color: '#16a34a' },
+    { name: 'Cycling', icon: <FaBiking />, met: 7.5, color: '#2563eb' },
+    { name: 'Swimming', icon: <FaSwimmer />, met: 8.0, color: '#06b6d4' },
+    { name: 'Weight Lifting', icon: <FaDumbbell />, met: 5.0, color: '#dc2626' },
+    { name: 'HIIT', icon: <Zap />, met: 11.0, color: '#eab308' },
+    { name: 'Yoga', icon: <FaLeaf />, met: 2.5, color: '#4f46e5' },
+    { name: 'Dance', icon: <FaMusic />, met: 5.0, color: '#db2777' },
+    { name: 'Boxing', icon: <FaFistRaised />, met: 12.0, color: '#b91c1c' },
+    { name: 'Hiking', icon: <FaHiking />, met: 6.0, color: '#166534' },
+    { name: 'Basketball', icon: <FaBasketballBall />, met: 8.0, color: '#c2410c' },
+    { name: 'Soccer', icon: <FaFootballBall />, met: 7.0, color: '#1f2937' },
+    { name: 'Tennis', icon: <FaTableTennis />, met: 7.0, color: '#84cc16' },
+    { name: 'Badminton', icon: <GiShuttlecock />, met: 5.5, color: '#9ca3af' },
+    { name: 'Skipping', icon: <GiJumpingRope />, met: 11.0, color: '#f97316' },
 ];
 
-const MET_VALUES = Object.fromEntries(ACTIVITY_LIBRARY.map(a => [a.name.toLowerCase(), a.met]));
-const INTENSITY_MULTIPLIER = { Low: 0.8, Medium: 1.0, High: 1.3 };
+const COLORS = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#3b82f6'];
 
-const calculateCalories = (type, intensity, duration, weight) => {
-    const baseMET = MET_VALUES[type.toLowerCase()] || 5.0;
-    const met = baseMET * (INTENSITY_MULTIPLIER[intensity] || 1.0);
-    if (!weight || !duration) return 0;
-    return Math.round((met * weight * 3.5 / 200) * duration);
+/* --------------------------
+   2. Helper Functions
+   -------------------------- */
+const calculateAccurateCalories = (type, intensity, durationMin, weightKg) => {
+    if (!durationMin || !weightKg) return 0;
+
+    // Find MET value
+    const activity = ACTIVITY_LIBRARY.find(a => a.name.toLowerCase() === type.toLowerCase());
+    let met = activity ? activity.met : 4.0; // Default to moderate activity
+
+    // Adjust MET for Intensity
+    if (intensity === 'Low') met *= 0.8;
+    if (intensity === 'High') met *= 1.2;
+
+    // Formula: Calories = (MET * 3.5 * Weight(kg) / 200) * Duration(min)
+    const totalBurn = (met * 3.5 * weightKg / 200) * durationMin;
+    return Math.round(totalBurn);
 };
 
 const formatDate = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
-const todayISO = () => formatDate(new Date());
 
 /* --------------------------
-   Component
+   3. Main Component
    -------------------------- */
 const ExerciseTracker = ({ showCustomModal }) => {
-    const { db, userId, isAuthenticated } = useContext(AppContext);
+    const { db, userId, isAuthenticated, updateUserTokens, hasExceededLimit } = useContext(AppContext);
 
+    // --- State ---
     const [entries, setEntries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
-    const [editing, setEditing] = useState(null);
+    const [editingEntry, setEditingEntry] = useState(null);
+    
+    // User Profile (Local State with Persistence)
     const [weight, setWeight] = useState(() => localStorage.getItem('userWeight') || '70');
-    const [darkMode, setDarkMode] = useState(() => localStorage.getItem('darkMode') === 'true');
-    const [search, setSearch] = useState('');
-    const [filterIntensity, setFilterIntensity] = useState('All');
-    const [weeklyGoal, setWeeklyGoal] = useState(() => parseInt(localStorage.getItem('weeklyGoal') || '150', 10));
+    const [height, setHeight] = useState(() => localStorage.getItem('userHeight') || '170');
+    
+    // AI & Input
+    const [smartInput, setSmartInput] = useState('');
+    const [isAiLoading, setIsAiLoading] = useState(false);
+    const [isRecording, setIsRecording] = useState(false);
     const [showConfetti, setShowConfetti] = useState(false);
-    const [voiceNote, setVoiceNote] = useState('');
+    
     const recognitionRef = useRef(null);
 
-    // persist settings
+    // --- Persist User Settings ---
     useEffect(() => {
         localStorage.setItem('userWeight', weight);
-        localStorage.setItem('darkMode', darkMode);
-        localStorage.setItem('weeklyGoal', weeklyGoal);
-    }, [weight, darkMode, weeklyGoal]);
+        localStorage.setItem('userHeight', height);
+    }, [weight, height]);
 
-    useEffect(() => { document.body.classList.toggle('dark', darkMode); }, [darkMode]);
-
-    // ---------------------
-    // Listen to Firestore entries
-    // ---------------------
+    // --- Firestore Listener ---
     useEffect(() => {
         if (!db || !userId || !isAuthenticated) { setLoading(false); return; }
+        
         const path = `users/${userId}/exerciseEntries`;
         const q = query(collection(db, path), orderBy('timestamp', 'desc'));
-        const unsub = onSnapshot(q, snap => {
-            const docs = snap.docs.map(d => {
-                const raw = d.data();
-                // Normalize and ensure numeric types & client-side date/time fallback
-                const ts = raw.timestamp;
-                let tsDate = null;
-                try {
-                    if (ts?.toDate) tsDate = ts.toDate();
-                    else if (typeof ts === 'number') tsDate = new Date(ts);
-                    else if (typeof ts === 'string') tsDate = new Date(ts);
-                } catch (e) { tsDate = null; }
-                const dateStr = raw.date || (tsDate ? formatDate(tsDate) : todayISO());
-                const timeStr = raw.time || (tsDate ? tsDate.toTimeString().slice(0, 5) : new Date().toTimeString().slice(0, 5));
-
-                return {
-                    id: d.id,
-                    ...raw,
-                    // ensure numeric fields
-                    duration: Number(raw.duration || 0),
-                    caloriesBurned: Number(raw.caloriesBurned || 0),
-                    date: dateStr, // CRITICAL for streak logic in ChallengesPage.js
-                    time: timeStr,
-                    _tsDate: tsDate, // useful for sorting if present
-                };
-            });
-            // Sort - newest first (use timestamp if possible then date/time)
-            docs.sort((a, b) => {
-                const aTime = a._tsDate ? a._tsDate.getTime() : (new Date(`${a.date}T${(a.time || '00:00')}`)).getTime();
-                const bTime = b._tsDate ? b._tsDate.getTime() : (new Date(`${b.date}T${(b.time || '00:00')}`)).getTime();
-                return bTime - aTime;
-            });
+        
+        const unsubscribe = onSnapshot(q, snap => {
+            const docs = snap.docs.map(d => ({
+                id: d.id,
+                ...d.data(),
+                // Ensure numeric types
+                duration: Number(d.data().duration || 0),
+                caloriesBurned: Number(d.data().caloriesBurned || 0)
+            }));
             setEntries(docs);
             setLoading(false);
-        }, err => {
-            console.error(err);
-            showCustomModal('Failed to load exercises.');
+        }, (err) => {
+            console.error("Firestore Error:", err);
             setLoading(false);
         });
-        return unsub;
-    }, [db, userId, isAuthenticated, showCustomModal]);
 
-    // ---------------------
-    // Derived metrics: weekly totals, streak, chart
-    // ---------------------
-    const { stats, chartData, streak, progress } = useMemo(() => {
-        // default
-        if (!entries) return { stats: { sessions: 0, totalMin: 0, totalCal: 0 }, chartData: [], streak: 0, progress: 0 };
+        return () => unsubscribe();
+    }, [db, userId, isAuthenticated]);
 
-        // Build 7-day window (including today)
-        const today = new Date();
-        const days = [];
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date(); d.setDate(today.getDate() - i);
-            days.push(formatDate(d));
-        }
-
-        // Group entries by date (use date string stored on entry)
-        const grouped = {};
-        entries.forEach(e => {
-            // CRITICAL: Ensure we use the logged date string, or a fallback.
-            const dt = e.date || formatDate(e._tsDate || new Date()); 
-            if (!grouped[dt]) grouped[dt] = [];
-            // ensure numeric
-            grouped[dt].push({ ...e, duration: Number(e.duration || 0), caloriesBurned: Number(e.caloriesBurned || 0) });
-        });
-
-        // Chart data & weekly totals (only include the 7-day window)
-        let totalMin = 0;
-        let totalCal = 0;
-        const chart = days.map(day => {
-            const items = grouped[day] || [];
-            const duration = items.reduce((s, it) => s + Number(it.duration || 0), 0);
-            const calories = items.reduce((s, it) => s + Number(it.caloriesBurned || 0), 0);
-            totalMin += duration;
-            totalCal += calories;
-            return { name: new Date(day).toLocaleDateString('en', { weekday: 'short' }), date: day, duration, calories };
-        });
-
-        // Sessions in last 7 days
-        const sessions = days.reduce((s, day) => s + (grouped[day] ? grouped[day].length : 0), 0);
-
-        // Streak: consecutive days (backwards) where duration > 0
-        let streak = 0;
-        for (let i = 0; i < 30; i++) {
-            const check = new Date(); check.setDate(today.getDate() - i);
-            const ds = formatDate(check);
-            const dayTotal = (grouped[ds] || []).reduce((s, it) => s + Number(it.duration || 0), 0);
-            if (dayTotal > 0) streak++; else if (i > 0) break;
-        }
-
-        const progress = weeklyGoal > 0 ? Math.min(100, Math.round((totalMin / weeklyGoal) * 100)) : 0;
-
-        return { stats: { sessions, totalMin, totalCal }, chartData: chart, streak, progress };
-    }, [entries, weeklyGoal]);
-
-    // Confetti when hitting weekly goal (limit local celebrations)
-    useEffect(() => {
-        if (progress >= 100) {
-            const key = `exerciseGoal_${userId}_${weeklyGoal}`;
-            const count = Number(localStorage.getItem(key) || 0);
-            if (count < 3) {
-                setShowConfetti(true);
-                localStorage.setItem(key, String(count + 1));
-                const t = setTimeout(() => setShowConfetti(false), 5000);
-                return () => clearTimeout(t);
-            }
-        } else {
-            // reset celebration count when below goal, so later achievements re-trigger
-            const key = `exerciseGoal_${userId}_${weeklyGoal}`;
-            localStorage.removeItem(key);
-        }
-    }, [progress, userId, weeklyGoal]);
-
-    // ---------------------
-    // Voice helpers
-    // ---------------------
-    const startVoice = () => {
-        if (!('webkitSpeechRecognition' in window)) return showCustomModal('Voice not supported.');
-        const rec = new window.webkitSpeechRecognition();
-        rec.lang = 'en-US';
-        rec.onresult = e => setVoiceNote(prev => (prev ? prev + ' ' : '') + e.results[0][0].transcript);
-        rec.start();
-        recognitionRef.current = rec;
-    };
-    const stopVoice = () => recognitionRef.current?.stop();
-
-    // ---------------------
-    // Save entry (ensure numeric and date/time captured)
-    // ---------------------
-    const saveEntry = async (payload) => {
-        // Ensure numeric values
-        const durationNum = Number(payload.duration || 0);
-        const weightNum = Number(weight || 0);
-        const calories = calculateCalories(payload.type, payload.intensity, durationNum, weightNum);
-
-        // Prefer client-side date/time (so we can reliably group & show immediately)
-        // If the modal provides date/time, keep it; otherwise derive from now.
-        const now = new Date();
-        const dateStr = payload.date || formatDate(now);
-        const timeStr = payload.time || now.toTimeString().slice(0, 5);
-
-        const entry = {
-            ...payload,
-            duration: durationNum,
-            caloriesBurned: calories,
-            date: dateStr, // CRITICAL: This date string is used by the challenge streak logic
-            time: timeStr,
-            timestamp: serverTimestamp(), // CRITICAL: Server timestamp is used by the challenge fetch query
-            voiceNote: (payload.voiceNote || voiceNote || '').trim(),
+    // --- Analytics Engine ---
+    const analytics = useMemo(() => {
+        if (!entries.length) return { 
+            totalMin: 0, totalCal: 0, totalWorkouts: 0, 
+            chartData: [], pieData: [], streak: 0, weeklyProgress: 0 
         };
 
-        try {
-            const path = `users/${userId}/exerciseEntries`;
-            if (editing) {
-                await updateDoc(doc(db, path, editing.id), entry);
-                showCustomModal('Updated!');
-            } else {
-                await addDoc(collection(db, path), entry);
-                showCustomModal('Logged!');
+        const now = new Date();
+        const startOfWeek = new Date();
+        startOfWeek.setDate(now.getDate() - 6); // Last 7 days
+
+        let totalMin = 0, totalCal = 0, totalWorkouts = 0;
+        const intensityCount = {};
+        const dailyStats = {};
+        
+        // Initialize last 7 days chart data
+        for (let i = 0; i < 7; i++) {
+            const d = new Date();
+            d.setDate(now.getDate() - i);
+            const dateStr = formatDate(d);
+            dailyStats[dateStr] = 0;
+        }
+
+        entries.forEach(e => {
+            // Totals
+            totalMin += e.duration;
+            totalCal += e.caloriesBurned;
+            totalWorkouts++;
+
+            // Chart Data (Only matching dates)
+            if (dailyStats.hasOwnProperty(e.date)) {
+                dailyStats[e.date] += e.duration;
             }
-            setVoiceNote('');
-            setModalOpen(false);
-            setEditing(null);
+
+            // Pie Data
+            const type = e.type || 'Other';
+            intensityCount[type] = (intensityCount[type] || 0) + 1;
+        });
+
+        // Format Chart Data
+        const chartData = Object.keys(dailyStats).sort().map(date => ({
+            name: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
+            minutes: dailyStats[date]
+        }));
+
+        // Format Pie Data
+        const pieData = Object.keys(intensityCount).map(k => ({
+            name: k, value: intensityCount[k]
+        }));
+
+        // Calculate Streak
+        let streak = 0;
+        const todayStr = formatDate(now);
+        const uniqueDates = new Set(entries.map(e => e.date));
+        
+        // Simple streak logic: check back from today
+        for (let i = 0; i < 365; i++) {
+            const d = new Date(); d.setDate(now.getDate() - i);
+            if (uniqueDates.has(formatDate(d))) streak++;
+            else if (i === 0 && !uniqueDates.has(todayStr)) continue; // Allow missing today if it's early
+            else break;
+        }
+
+        const weeklyGoal = 150; // Standard WHO recommendation
+        const last7DaysMins = Object.values(dailyStats).reduce((a,b)=>a+b, 0);
+        const weeklyProgress = Math.min(100, Math.round((last7DaysMins / weeklyGoal) * 100));
+
+        return { totalMin, totalCal, totalWorkouts, chartData, pieData, streak, weeklyProgress };
+    }, [entries]);
+
+    // --- AI Logic ---
+    const handleSmartLog = async (e) => {
+        e.preventDefault();
+        if (!smartInput.trim()) return;
+
+        // 1. Check Limits
+        if (hasExceededLimit) {
+            showCustomModal("You have exceeded your monthly AI Credit limit.");
+            return;
+        }
+
+        setIsAiLoading(true);
+
+        // 2. Build Prompt
+        const prompt = `
+            Extract exercise details from: "${smartInput}".
+            Return a JSON object with:
+            - "type": Best match from [Running, Walking, Cycling, Swimming, Weight Lifting, HIIT, Yoga, Dance, Boxing, Hiking, Basketball, Soccer, Tennis, Badminton, Skipping]. Default to "Running" if unclear.
+            - "duration": Number in minutes. If user says "5k run", estimate duration based on 6min/km pace. Default 30.
+            - "intensity": "Low", "Medium", or "High".
+            - "notes": A short fun summary.
+            RETURN ONLY JSON.
+        `;
+
+        try {
+            // 3. Call API
+            const response = await fetch("/.netlify/functions/generateContent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ role: "user", parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
+
+            const result = await response.json();
+            
+            // 4. Update Tokens
+            if (result.usageMetadata && updateUserTokens) {
+                const totalTokens = (result.usageMetadata.promptTokenCount || 0) + (result.usageMetadata.candidatesTokenCount || 0);
+                updateUserTokens(totalTokens);
+            }
+
+            // 5. Parse Data
+            const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!jsonText) throw new Error("AI returned empty response");
+            
+            const parsed = JSON.parse(jsonText);
+
+            // 6. Pre-calculate Calories
+            const estimatedCals = calculateAccurateCalories(parsed.type, parsed.intensity, parsed.duration, weight);
+
+            // 7. Open Modal with AI Data
+            setEditingEntry({
+                ...parsed,
+                caloriesBurned: estimatedCals,
+                date: formatDate(new Date()),
+                time: new Date().toTimeString().slice(0, 5)
+            });
+            setModalOpen(true);
+            setSmartInput('');
+
         } catch (err) {
-            console.error('saveEntry err', err);
-            showCustomModal('Save failed.');
+            console.error("AI Log Error:", err);
+            showCustomModal("AI couldn't understand that. Please try manual entry.");
+        } finally {
+            setIsAiLoading(false);
         }
     };
 
-    const deleteEntry = (id) => {
-        showCustomModal('Delete this entry?', async () => {
+    // --- Form Handlers ---
+    const handleSave = async (data) => {
+        // Re-calculate calories on save to ensure accuracy if user changed duration/type manually
+        const finalCals = calculateAccurateCalories(data.type, data.intensity, Number(data.duration), Number(weight));
+
+        const entryPayload = {
+            ...data,
+            duration: Number(data.duration),
+            caloriesBurned: finalCals,
+            timestamp: data.id ? undefined : serverTimestamp(), // Only add timestamp on create
+            // If updating, preserve original timestamp or allow date update? 
+            // Simplified: We rely on the date string for grouping usually.
+        };
+
+        // If it's a new entry (no ID in data passed from modal) or we are editing existing?
+        // The modal returns the data state.
+        
+        try {
+            if (editingEntry?.id) {
+                // Update
+                await updateDoc(doc(db, `users/${userId}/exerciseEntries`, editingEntry.id), entryPayload);
+                showCustomModal("Workout updated successfully!");
+            } else {
+                // Create
+                await addDoc(collection(db, `users/${userId}/exerciseEntries`), {
+                    ...entryPayload,
+                    timestamp: serverTimestamp()
+                });
+                setShowConfetti(true);
+                setTimeout(() => setShowConfetti(false), 4000);
+                showCustomModal(`Logged! You burned ~${finalCals} kcal 🔥`);
+            }
+            setModalOpen(false);
+            setEditingEntry(null);
+        } catch (err) {
+            console.error(err);
+            showCustomModal("Failed to save entry.");
+        }
+    };
+
+    const handleDelete = (id) => {
+        showCustomModal("Delete this workout record?", async () => {
             try {
                 await deleteDoc(doc(db, `users/${userId}/exerciseEntries`, id));
-                showCustomModal('Deleted.');
-            } catch (err) {
-                console.error(err);
-                showCustomModal('Delete failed.');
+            } catch(e) { console.error(e); }
+        });
+    };
+
+    // --- Voice Input ---
+    const toggleVoice = () => {
+        if (isRecording) {
+            recognitionRef.current?.stop();
+            setIsRecording(false);
+        } else {
+            if (!('webkitSpeechRecognition' in window)) {
+                return showCustomModal('Voice input is not supported in this browser.');
             }
-        });
+            const rec = new window.webkitSpeechRecognition();
+            rec.lang = 'en-US';
+            rec.onresult = (e) => setSmartInput(e.results[0][0].transcript);
+            rec.onend = () => setIsRecording(false);
+            rec.start();
+            recognitionRef.current = rec;
+            setIsRecording(true);
+        }
     };
 
-    // Exports
-    const exportCSV = () => {
-        const headers = ['Date', 'Time', 'Type', 'Duration', 'Intensity', 'Calories', 'Notes'];
-        const rows = entries.map(e => [e.date, e.time, e.type, e.duration, e.intensity, e.caloriesBurned, e.notes || '']);
-        const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
-        saveAs(new Blob([csv], { type: 'text/csv' }), 'exercise-log.csv');
-    };
-
-    const exportPDF = () => {
-        const docFile = new jsPDF();
-        docFile.setFontSize(16); docFile.text('Exercise Log', 15, 15);
-        docFile.setFontSize(10); docFile.text(`Generated: ${new Date().toLocaleString()}`, 15, 25);
-        let y = 40;
-        entries.slice(0, 50).forEach(e => {
-            docFile.text(`${e.date} ${e.time} | ${e.type} | ${e.duration}min | ${e.caloriesBurned}kcal`, 15, y);
-            y += 8;
-            if (y > 270) { docFile.addPage(); y = 20; }
-        });
-        docFile.save('exercise-log.pdf');
-    };
-
-    // Filtered list for rendering (sorted newest-first already by listener)
-    const filtered = entries
-        .filter(e => e.type.toLowerCase().includes(search.toLowerCase()))
-        .filter(e => filterIntensity === 'All' ? true : e.intensity === filterIntensity);
-
-    // ---------------------
-    // Render
-    // ---------------------
+    // --- Render ---
     return (
-        <>
+        <div className="min-h-screen bg-gray-50/50 p-4 lg:p-8 font-sans">
             {showConfetti && <Confetti recycle={false} numberOfPieces={300} />}
 
-            <div className={`min-h-screen p-4 sm:p-6 lg:p-8 transition-colors ${darkMode ? 'bg-gray-900 text-white' : 'bg-gray-50'}`}>
-                <div className="max-w-6xl mx-auto">
+            <div className="max-w-7xl mx-auto space-y-8">
 
-                    {/* Header */}
-                    <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                {/* Header & Settings Bar */}
+                <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+                    <div>
+                        <h1 className="text-4xl font-extrabold flex items-center gap-3 text-gray-900">
+                            <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">
+                                FitTrack Pro
+                            </span>
+                            <BrainCircuit className="text-indigo-600 w-8 h-8" />
+                        </h1>
+                        <p className="text-gray-500 mt-1 font-medium">AI-Powered Performance Analytics</p>
+                    </div>
+
+                    {/* Quick Profile Settings */}
+                    <div className="bg-white p-2 rounded-xl shadow-sm border border-gray-200 flex items-center gap-4 text-sm">
+                        <div className="flex items-center gap-2 px-3 border-r border-gray-100">
+                            <Settings className="w-4 h-4 text-gray-400" />
+                            <span className="font-bold text-gray-700">Calorie Params</span>
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="text-[10px] text-gray-400 font-bold uppercase">Weight (kg)</label>
+                            <input 
+                                type="number" 
+                                value={weight} 
+                                onChange={e => setWeight(e.target.value)} 
+                                className="w-12 font-bold text-indigo-600 bg-transparent outline-none focus:border-b border-indigo-200"
+                            />
+                        </div>
+                        <div className="flex flex-col px-2">
+                            <label className="text-[10px] text-gray-400 font-bold uppercase">Height (cm)</label>
+                            <input 
+                                type="number" 
+                                value={height} 
+                                onChange={e => setHeight(e.target.value)} 
+                                className="w-12 font-bold text-indigo-600 bg-transparent outline-none focus:border-b border-indigo-200"
+                            />
+                        </div>
+                    </div>
+                </header>
+
+                {/* AI Input Section */}
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-700 shadow-xl text-white p-6 lg:p-10">
+                    <div className="relative z-10 grid lg:grid-cols-2 gap-8 items-center">
                         <div>
-                            <h1 className="text-3xl sm:text-4xl font-bold flex items-center gap-3">
-                                <HeartPulse className="text-purple-500" />
-                                Exercise Tracker
-                            </h1>
-                            <p className="text-sm opacity-80 mt-1">Log workouts, hit goals, earn streaks</p>
-                        </div>
-
-                        <div className="flex items-center gap-3 flex-wrap">
-
-                            <div className="flex items-center gap-2 bg-white dark:bg-gray-800 px-3 py-2 rounded-lg">
-                                <User className="w-4 h-4 text-gray-500" />
-                                <input type="number" value={weight} onChange={e => setWeight(e.target.value)} className="w-16 bg-transparent outline-none" /> kg
+                            <div className="inline-flex items-center gap-2 bg-white/10 px-3 py-1 rounded-full text-xs font-semibold mb-4 border border-white/20">
+                                <Sparkles className="w-3 h-3 text-yellow-300" /> 
+                                <span>AI Powered Logging</span>
                             </div>
-
-                            <button onClick={() => { setEditing(null); setModalOpen(true); }} className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg flex items-center gap-2">
-                                <Plus className="w-5 h-5" /> Add
-                            </button>
+                            <h2 className="text-3xl font-bold mb-4">Just say it. We track it.</h2>
+                            <p className="text-indigo-100 mb-6 text-lg leading-relaxed">
+                                Describe your workout naturally. Our AI analyzes intensity, duration, and type to calculate precise metabolic burn.
+                            </p>
+                            
+                            <form onSubmit={handleSmartLog} className="relative max-w-lg">
+                                <input 
+                                    type="text" 
+                                    value={smartInput}
+                                    onChange={e => setSmartInput(e.target.value)}
+                                    placeholder='e.g., "Ran 5k in 25 mins feeling great"'
+                                    className="w-full pl-5 pr-24 py-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white placeholder-indigo-200 focus:outline-none focus:bg-white/20 focus:ring-2 ring-white/30 transition-all shadow-inner"
+                                />
+                                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                                    <button 
+                                        type="button" 
+                                        onClick={toggleVoice}
+                                        className={`p-2 rounded-xl transition-all ${isRecording ? 'bg-red-500 text-white animate-pulse' : 'text-indigo-200 hover:bg-white/10'}`}
+                                    >
+                                        <Mic className="w-5 h-5" />
+                                    </button>
+                                    <button 
+                                        type="submit" 
+                                        disabled={isAiLoading}
+                                        className="p-2 bg-white text-indigo-600 rounded-xl hover:bg-indigo-50 disabled:opacity-50 transition-colors"
+                                    >
+                                        {isAiLoading ? <Loader2 className="w-5 h-5 animate-spin"/> : <ArrowRight className="w-5 h-5" />}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
-                    </header>
-
-                    {/* Weekly Goal */}
-                    <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm mb-6">
-                        <div className="flex justify-between items-center mb-2">
-                            <div className="flex items-center gap-2">
-                                <Target className="w-5 h-5 text-purple-500" />
-                                <span className="font-semibold">Weekly Goal: {weeklyGoal} min</span>
+                        
+                        {/* Stats Summary overlay on the banner */}
+                        <div className="hidden lg:grid grid-cols-2 gap-4">
+                            <div className="bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/10">
+                                <div className="flex items-center gap-3 mb-2">
+                                    <div className="p-2 bg-orange-500/20 rounded-lg"><Flame className="w-5 h-5 text-orange-300"/></div>
+                                    <span className="text-sm font-medium text-indigo-100">Calories</span>
+                                </div>
+                                <div className="text-2xl font-bold">{analytics.totalCal.toLocaleString()}</div>
+                                <div className="text-xs text-indigo-200 mt-1">Total Burned</div>
                             </div>
-                            <input type="number" value={weeklyGoal} onChange={e => setWeeklyGoal(parseInt(e.target.value) || 0)} className="w-20 px-2 py-1 border rounded dark:bg-gray-700" />
-                        </div>
-
-                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
-                            <div className="bg-purple-600 h-3 rounded-full transition-all" style={{ width: `${progress}%` }} />
-                        </div>
-                        <p className="text-sm mt-1">{stats.totalMin} / {weeklyGoal} min ({progress.toFixed(0)}%)</p>
-                    </div>
-
-                    {/* Summary cards */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-                        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm">
-                            <p className="text-sm opacity-70">Sessions</p>
-                            <p className="text-2xl font-bold">{stats.sessions}</p>
-                        </div>
-                        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm">
-                            <p className="text-sm opacity-70">Minutes</p>
-                            <p className="text-2xl font-bold">{stats.totalMin}</p>
-                        </div>
-                        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm">
-                            <p className="text-sm opacity-70">Calories</p>
-                            <p className="text-2xl font-bold">{stats.totalCal}</p>
-                        </div>
-                        <div className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm">
-                            <p className="text-sm opacity-70">Streak</p>
-                            <p className="text-2xl font-bold flex items-center gap-1">{streak} <Zap className="w-5 h-5 text-yellow-500" /></p>
+                            <div className="bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/10">
+                                <div className="flex items-center gap-3 mb-2">
+                                    <div className="p-2 bg-emerald-500/20 rounded-lg"><TrendingUp className="w-5 h-5 text-emerald-300"/></div>
+                                    <span className="text-sm font-medium text-indigo-100">Streak</span>
+                                </div>
+                                <div className="text-2xl font-bold">{analytics.streak} Days</div>
+                                <div className="text-xs text-indigo-200 mt-1">Consistency</div>
+                            </div>
                         </div>
                     </div>
+                    {/* Decorative Background Elements */}
+                    <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+                    <div className="absolute bottom-0 left-0 w-64 h-64 bg-indigo-900/50 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
+                </div>
 
-                    {/* 7-day chart: side-by-side bars for duration & calories */}
-                    <div className="bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm mb-6">
-                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                            <BarChart2 className="w-5 h-5 text-purple-500" /> 7-Day Activity
-                        </h3>
-                        <div style={{ width: '100%', height: 260 }}>
-                            <ResponsiveContainer>
-                                <ReBarChart
-                                    data={chartData}
-                                    margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
-                                >
-                                    <CartesianGrid strokeDasharray="3 3" />
-                                    <XAxis dataKey="name" />
-                                    <YAxis />
-                                    <Tooltip formatter={(v, n) => [`${v}`, n === 'duration' ? 'Minutes' : 'Calories']} />
-                                    <Legend />
-                                    <Bar dataKey="duration" name="Minutes" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
-                                    <Bar dataKey="calories" name="Calories" fill="#ec4899" radius={[6, 6, 0, 0]} />
-                                </ReBarChart>
+                {/* Dashboard Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    {/* Chart Section */}
+                    <div className="lg:col-span-2 bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+                        <div className="flex justify-between items-center mb-6">
+                            <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+                                <Activity className="w-5 h-5 text-indigo-500" /> Weekly Volume
+                            </h3>
+                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                <div className="w-3 h-3 rounded-full bg-indigo-500"></div> Active Minutes
+                            </div>
+                        </div>
+                        <div className="h-[300px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={analytics.chartData}>
+                                    <defs>
+                                        <linearGradient id="colorMin" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2}/>
+                                            <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
+                                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12}} dy={10} />
+                                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 12}} />
+                                    <ReTooltip 
+                                        contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'}}
+                                        cursor={{ stroke: '#6366f1', strokeWidth: 1, strokeDasharray: '4 4' }}
+                                    />
+                                    <Area type="monotone" dataKey="minutes" stroke="#6366f1" strokeWidth={3} fill="url(#colorMin)" />
+                                </AreaChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
 
-
-                    {/* Search / Filter / Exports */}
-                    <div className="flex flex-col sm:flex-row gap-3 mb-4">
-                        <div className="flex-1 relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <input type="text" placeholder="Search exercises..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-10 pr-4 py-2 border rounded-lg dark:bg-gray-800" />
+                    {/* Stats & Pie Chart Column */}
+                    <div className="space-y-6">
+                        {/* Weekly Goal Card */}
+                        <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+                            <h3 className="text-lg font-bold text-gray-800 mb-2">Weekly Goal</h3>
+                            <div className="flex justify-between items-end mb-2">
+                                <span className="text-3xl font-extrabold text-gray-900">{analytics.totalMin}</span>
+                                <span className="text-sm text-gray-500 mb-1">/ 150 min</span>
+                            </div>
+                            <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+                                <div 
+                                    className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-1000 ease-out"
+                                    style={{ width: `${analytics.weeklyProgress}%` }}
+                                ></div>
+                            </div>
+                            <p className="text-xs text-gray-400 mt-3">
+                                {analytics.weeklyProgress >= 100 ? "Goal crushed! 🚀" : "Keep pushing, you're getting there!"}
+                            </p>
                         </div>
 
-                        <select value={filterIntensity} onChange={e => setFilterIntensity(e.target.value)} className="px-4 py-2 border rounded-lg dark:bg-gray-800">
-                            <option value="All">All Intensity</option>
-                            <option>Low</option>
-                            <option>Medium</option>
-                            <option>High</option>
-                        </select>
-
-                        <div className="flex gap-2">
-                            <button onClick={exportCSV} className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2"><Download className="w-4 h-4" /> CSV</button>
-                            <button onClick={exportPDF} className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2"><Download className="w-4 h-4" /> PDF</button>
+                        {/* Pie Chart */}
+                        <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 flex-1">
+                             <h3 className="text-lg font-bold text-gray-800 mb-4">Distribution</h3>
+                             <div className="h-[200px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <RePieChart>
+                                        <Pie 
+                                            data={analytics.pieData} 
+                                            innerRadius={60} 
+                                            outerRadius={80} 
+                                            paddingAngle={5} 
+                                            dataKey="value"
+                                        >
+                                            {analytics.pieData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                            ))}
+                                        </Pie>
+                                        <ReTooltip />
+                                        <Legend verticalAlign="bottom" height={36} iconType="circle" iconSize={8} wrapperStyle={{fontSize: '11px'}}/>
+                                    </RePieChart>
+                                </ResponsiveContainer>
+                             </div>
                         </div>
                     </div>
-
-                    {/* Entries list (newest first) */}
-                    {loading ? (
-                        <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin" /></div>
-                    ) : filtered.length === 0 ? (
-                        <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-xl">
-                            <p className="text-lg">No exercises found.</p>
-                            <p className="text-sm mt-1 opacity-70">Try adding one!</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-4">
-                            {filtered.map(entry => {
-                                // only show the user-entered activity name (no duplication)
-                                const activityIcon = (ACTIVITY_LIBRARY.find(a => a.name.toLowerCase() === (entry.type || '').toLowerCase()) || {}).icon || null;
-                                return (
-                                    <motion.div key={entry.id} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="bg-white dark:bg-gray-800 p-5 rounded-xl shadow-sm border hover:border-purple-400 transition">
-                                        <div className="flex justify-between items-start">
-                                            <div className="flex-1">
-                                                <h3 className="text-xl font-bold flex items-center gap-3">
-                                                    {activityIcon}
-                                                    <span className="truncate">{entry.type}</span>
-                                                </h3>
-
-                                                <div className="flex flex-wrap gap-3 text-sm mt-2 opacity-80 items-center">
-                                                    <span className="flex items-center gap-1"><Calendar className="w-4 h-4" />{entry.date}</span>
-                                                    <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{entry.time}</span>
-                                                    <span className="flex items-center gap-1"><Timer className="w-4 h-4" />{Number(entry.duration)} min</span>
-                                                    <span className="flex items-center gap-1"><Flame className="w-4 h-4" />{Number(entry.caloriesBurned)} kcal</span>
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${entry.intensity === 'High' ? 'bg-red-100 text-red-700' : entry.intensity === 'Medium' ? 'bg-purple-100 text-purple-700' : 'bg-green-100 text-green-700'}`}>
-                                                        {entry.intensity}
-                                                    </span>
-                                                </div>
-
-                                                {entry.notes && <p className="mt-3 text-sm opacity-70">{entry.notes}</p>}
-                                                {entry.voiceNote && <p className="mt-2 italic text-xs opacity-60">Voice: {entry.voiceNote}</p>}
-                                            </div>
-
-                                            <div className="flex gap-2 ml-4">
-                                                <button onClick={() => { setEditing(entry); setModalOpen(true); }} className="p-2 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200">
-                                                    <Edit className="w-4 h-4" />
-                                                </button>
-                                                <button onClick={() => deleteEntry(entry.id)} className="p-2 rounded-full bg-red-100 text-red-600 hover:bg-red-200">
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </motion.div>
-                                );
-                            })}
-                        </div>
-                    )}
-
                 </div>
 
-                {/* Modal */}
-                <ExerciseModal
-                    isOpen={modalOpen}
-                    onClose={() => { setModalOpen(false); setEditing(null); setVoiceNote(''); }}
-                    onSubmit={saveEntry}
-                    initialData={editing}
-                    weight={Number(weight)}
-                    voiceNote={voiceNote}
-                    onVoiceStart={startVoice}
-                    onVoiceStop={stopVoice}
-                />
+                {/* Recent Activity Feed */}
+                <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+                        <h3 className="text-xl font-bold text-gray-800">Recent Workouts</h3>
+                        <button 
+                            onClick={() => { setEditingEntry(null); setModalOpen(true); }}
+                            className="flex items-center gap-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors"
+                        >
+                            <Plus className="w-4 h-4" /> Manual Add
+                        </button>
+                    </div>
+                    
+                    <div className="divide-y divide-gray-50">
+                        {loading ? (
+                            <div className="p-10 flex justify-center"><Loader2 className="animate-spin text-indigo-600"/></div>
+                        ) : entries.length === 0 ? (
+                            <div className="p-10 text-center text-gray-400">No workouts logged yet. Try the AI log above!</div>
+                        ) : (
+                            <AnimatePresence>
+                                {entries.map((entry) => {
+                                    const meta = ACTIVITY_LIBRARY.find(a => a.name === entry.type) || { icon: <Activity/>, color: '#6b7280' };
+                                    return (
+                                        <motion.div 
+                                            key={entry.id}
+                                            initial={{ opacity: 0, y: 10 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, height: 0 }}
+                                            className="p-5 flex items-center justify-between hover:bg-gray-50 transition-colors group"
+                                        >
+                                            <div className="flex items-center gap-5">
+                                                <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-sm" style={{ backgroundColor: meta.color }}>
+                                                    <span className="text-xl">{meta.icon}</span>
+                                                </div>
+                                                <div>
+                                                    <h4 className="font-bold text-gray-900 text-lg">{entry.type}</h4>
+                                                    <div className="flex items-center gap-4 text-sm text-gray-500 mt-1">
+                                                        <span className="flex items-center gap-1"><Calendar className="w-3 h-3"/> {entry.date}</span>
+                                                        <span className="flex items-center gap-1"><Timer className="w-3 h-3"/> {entry.duration} min</span>
+                                                        {entry.intensity && (
+                                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide
+                                                                ${entry.intensity === 'High' ? 'bg-red-100 text-red-600' : 
+                                                                  entry.intensity === 'Medium' ? 'bg-orange-100 text-orange-600' : 
+                                                                  'bg-green-100 text-green-600'}`}>
+                                                                {entry.intensity}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-6">
+                                                <div className="text-right hidden sm:block">
+                                                    <div className="text-xl font-bold text-gray-900">{entry.caloriesBurned}</div>
+                                                    <div className="text-xs font-bold text-gray-400 uppercase">kcal</div>
+                                                </div>
+                                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button onClick={() => { setEditingEntry(entry); setModalOpen(true); }} className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-full">
+                                                        <Edit className="w-4 h-4" />
+                                                    </button>
+                                                    <button onClick={() => handleDelete(entry.id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full">
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </motion.div>
+                                    );
+                                })}
+                            </AnimatePresence>
+                        )}
+                    </div>
+                </div>
             </div>
-        </>
+
+            {/* Edit/Add Modal */}
+            <ExerciseModal 
+                isOpen={modalOpen} 
+                onClose={() => { setModalOpen(false); setEditingEntry(null); }} 
+                onSubmit={handleSave}
+                initialData={editingEntry}
+                activityLibrary={ACTIVITY_LIBRARY}
+            />
+        </div>
     );
 };
 
