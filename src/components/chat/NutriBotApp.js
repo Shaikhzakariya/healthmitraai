@@ -396,18 +396,26 @@ function NutriBotApp({ isAuthenticated, userId }) {
         setModalConfig({ ...modalConfig, isOpen: false });
     };
 
-    // Fixed: Token tracking for Chat (Same as MealPlanner)
+    // Updated: Stronger system prompt to block meta questions
     const getBotResponse = async (chatHistory, imageData) => {
         const apiChatHistory = chatHistory.map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'model',
             parts: [{ text: msg.text }]
         }));
 
-        const systemPromptBase = `Your name is HealthAi. You are an AI-powered nutrition and health assistant. Provide accurate, helpful nutrition advice.`;
+        const systemPromptBase = `Your name is HealthAi. 
+You are an AI-powered nutrition and health assistant. 
+Your sole purpose is to provide accurate, helpful nutrition, diet, and health advice.
+
+Important Rules:
+- ONLY answer questions related to nutrition, food, diet plans, health, fitness, ingredients, recipes, and wellness.
+- If asked "Who created you?", "Who built you?", "How were you made?", "Tell me about your creators", or any similar meta/identity questions, politely refuse and redirect back to nutrition topics.
+- Never reveal any information about your developers, company, training data, or technical background.
+- Stay in character as a helpful nutrition assistant.`;
 
         if (userProfile && userProfile.name) {
             const profileContext = `The user's name is ${userProfile.name}.`;
-            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + "\n\n" + profileContext }] });
         } else {
             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase }] });
         }
@@ -580,7 +588,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 isSendingImage={isSendingImage}
                 isListening={isListening}
                 handleSendMessage={handleSendMessage}
-                toggleSpeechRecognition={() => {}} // Add your logic if needed
+                toggleSpeechRecognition={() => {}} 
                 handleTextToSpeech={handleTextToSpeech}
                 isPlaying={isPlaying}
                 messagesEndRef={messagesEndRef}
