@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useContext } from 'react';
+import React, { useState, useRef, useEffect, useContext, useCallback } from 'react';
 import {
     doc,
     setDoc,
@@ -22,9 +22,9 @@ import HomePage from '../pages/HomePage';
 import FeaturesPage from '../pages/FeaturesPage';
 import { retryWithExponentialBackoff } from '../../utils/apiUtils';
 import { allSuggestions, isSpeechRecognitionSupported, SpeechRecognition } from '../../constants/suggestions';
-import { Home, Zap, ChefHat, Plus, Trash2, MessageSquare, Loader2, PlusCircle, Search, Image as ImageIcon, CheckCircle } from 'lucide-react';
+import { Home, Zap, ChefHat, Trash2, MessageSquare, Loader2, PlusCircle, Search, Image as ImageIcon, CheckCircle } from 'lucide-react';
 
-// --- (Toast Notification Component) ---
+// --- Toast Notification ---
 const Toast = ({ message, onClose }) => {
     useEffect(() => {
         const timer = setTimeout(onClose, 3000);
@@ -39,7 +39,7 @@ const Toast = ({ message, onClose }) => {
     );
 };
 
-// --- (ChatHistory Component) ---
+// --- ChatHistory Component ---
 const ChatHistory = ({
     history,
     activeChatId,
@@ -56,14 +56,11 @@ const ChatHistory = ({
         (chat.title || 'Untitled Chat').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    // Calculate percentage for progress bar
     const usagePercentage = Math.min((totalImages / imageLimit) * 100, 100);
     const isLimitReached = totalImages >= imageLimit;
 
     return (
         <div className="fixed top-0 left-0 h-full w-64 bg-gray-900 bg-opacity-95 p-4 border-r border-purple-700/50 flex flex-col transform transition-transform duration-300 ease-in-out z-50 md:static md:w-1/4 md:translate-x-0 md:shadow-none backdrop-blur-md">
-
-            {/* New Chat Button */}
             <button
                 onClick={onNewChat}
                 className="flex items-center justify-center w-full p-3 mb-4 text-white bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg text-sm font-medium transform hover:scale-[1.02]"
@@ -71,7 +68,6 @@ const ChatHistory = ({
                 <PlusCircle className="w-4 h-4 mr-2" /> New Chat
             </button>
 
-            {/* Image Usage Stats Box */}
             <div className="bg-gray-800/50 rounded-lg p-3 mb-4 border border-gray-700">
                 <div className="flex justify-between items-center mb-1">
                     <span className="text-xs text-gray-400 font-medium">Image Storage</span>
@@ -90,7 +86,6 @@ const ChatHistory = ({
                 )}
             </div>
 
-            {/* Search Bar */}
             <div className="mb-2 relative">
                 <input
                     type="text"
@@ -104,7 +99,6 @@ const ChatHistory = ({
 
             <h2 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 mt-2 px-1">Recent Chats</h2>
 
-            {/* Chat List */}
             <div className="flex-grow overflow-y-auto custom-scrollbar pr-1 -mr-2">
                 {isLoading && (
                     <div className="flex justify-center items-center h-20">
@@ -131,7 +125,6 @@ const ChatHistory = ({
                                 <span className={`truncate text-sm ${activeChatId === chat.id ? 'text-white font-medium' : 'text-gray-300'}`}>
                                     {chat.title || 'Untitled Chat'}
                                 </span>
-                                {/* Image Count Badge */}
                                 <div className="flex items-center mt-1">
                                     <span className="text-[10px] text-gray-500">
                                         {chat.createdAt?.toDate().toLocaleDateString() || 'Just now'}
@@ -163,11 +156,9 @@ const ChatHistory = ({
     );
 };
 
-// --- (NUTRITION_FACTS array) ---
 export const NUTRITION_FACTS = [
     { id: 1, fact: "Spinach (Palak) is a great source of iron, but it's 'non-heme' iron, which is best absorbed with Vitamin C. Squeeze lemon (nimbu) on your palak!" },
     { id: 2, fact: "The 'five-second rule' is a myth. Bacteria can contaminate food almost instantly, so it's best to wash or discard dropped items." },
-    // ... facts
 ];
 
 function NutriBotApp({ isAuthenticated, userId }) {
@@ -190,7 +181,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const [isHistoryLoading, setIsHistoryLoading] = useState(true);
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [toastMessage, setToastMessage] = useState(null); // State for Toast
+    const [toastMessage, setToastMessage] = useState(null);
     const messagesListenerUnsubscribe = useRef(null);
     const [modalConfig, setModalConfig] = useState({
         isOpen: false,
@@ -204,14 +195,12 @@ function NutriBotApp({ isAuthenticated, userId }) {
     const audioRef = useRef(null);
     const speechRecognitionRef = useRef(null);
 
-    // Helper to determine image limit based on plan
     const getImageLimit = () => {
         if (userPlan === 'Royal') return 30;
         if (userPlan === 'Premium') return 15;
-        return 5; // Default limit for free users
+        return 5;
     };
 
-    // Calculate total images used
     const totalImagesUsed = chatHistory.reduce((sum, chat) => sum + (chat.imageCount || 0), 0);
 
     useEffect(() => {
@@ -365,9 +354,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
     const deleteChatLogic = async (chatId) => {
         if (!db || !userId || !chatId) return;
-
         try {
-            // Find the chat being deleted to get its image count for the toast message
             const chatToDelete = chatHistory.find(c => c.id === chatId);
             const freedImages = chatToDelete?.imageCount || 0;
 
@@ -378,12 +365,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
 
             const chatDocRef = doc(db, `users/${userId}/chats/${chatId}`);
             await deleteDoc(chatDocRef);
-
-            // Logic to calculate how many images user can attach now
-            const currentTotal = totalImagesUsed; // This is the total BEFORE deletion updates in state
-            const limit = getImageLimit();
-            // The new total will be (currentTotal - freedImages)
-            // But for the user message, we just want to say "X slots freed".
 
             if (freedImages > 0) {
                 setToastMessage(`Chat deleted. ${freedImages} image slot${freedImages > 1 ? 's' : ''} freed!`);
@@ -415,18 +396,26 @@ function NutriBotApp({ isAuthenticated, userId }) {
         setModalConfig({ ...modalConfig, isOpen: false });
     };
 
+    // Updated: Stronger system prompt to block meta questions
     const getBotResponse = async (chatHistory, imageData) => {
         const apiChatHistory = chatHistory.map(msg => ({
             role: msg.sender === 'user' ? 'user' : 'model',
             parts: [{ text: msg.text }]
         }));
 
-        const systemPromptBase = `Your name is HealthAi. You are an AI-powered nutrition and health assistant...`; // (Shortened for brevity)
-        // ... (Keep existing prompt logic) ...
-        // Re-injecting simple prompt logic for context:
+        const systemPromptBase = `Your name is HealthAi. 
+You are an AI-powered nutrition and health assistant. 
+Your sole purpose is to provide accurate, helpful nutrition, diet, and health advice.
+
+Important Rules:
+- ONLY answer questions related to nutrition, food, diet plans, health, fitness, ingredients, recipes, and wellness.
+- If asked "Who created you?", "Who built you?", "How were you made?", "Tell me about your creators", or any similar meta/identity questions, politely refuse and redirect back to nutrition topics.
+- Never reveal any information about your developers, company, training data, or technical background.
+- Stay in character as a helpful nutrition assistant.`;
+
         if (userProfile && userProfile.name) {
-            const profileContext = `The user's name is ${userProfile.name}...`;
-            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + profileContext }] });
+            const profileContext = `The user's name is ${userProfile.name}.`;
+            apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase + "\n\n" + profileContext }] });
         } else {
             apiChatHistory.unshift({ role: "user", parts: [{ text: systemPromptBase }] });
         }
@@ -436,7 +425,8 @@ function NutriBotApp({ isAuthenticated, userId }) {
             payload = {
                 contents: [{
                     role: "user",
-                    parts: [{ text: input?.trim() }, { inlineData: { mimeType: "image/png", data: imageData } }]
+                    parts: [{ text: input?.trim() || "Analyze this image for nutrition info." }, 
+                           { inlineData: { mimeType: "image/png", data: imageData } }]
                 }],
             };
         } else {
@@ -454,13 +444,23 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 return res.json();
             });
 
+            // Token Tracking
+            if (response.usageMetadata && updateUserTokens) {
+                const promptTokens = response.usageMetadata.promptTokenCount || 0;
+                const completionTokens = response.usageMetadata.candidatesTokenCount || 0;
+                const additionalTokens = promptTokens + completionTokens;
+                if (additionalTokens > 0) {
+                    updateUserTokens(additionalTokens);
+                }
+            }
+
             if (response.candidates?.[0]?.content?.parts?.[0]?.text) {
                 return response.candidates[0].content.parts[0].text;
             }
             return "I'm sorry, I couldn't get a clear response.";
         } catch (error) {
             console.error("API Error", error);
-            return "Oops! Something went wrong.";
+            return "Oops! Something went wrong. Please try again.";
         }
     };
 
@@ -471,9 +471,10 @@ function NutriBotApp({ isAuthenticated, userId }) {
         } catch (e) { console.error(e); }
     };
 
-    const handleTextToSpeech = async (text, index) => { /* Keep original */ };
+    const handleTextToSpeech = async (text, index) => { /* Keep your original logic here */ };
 
-    const handleSendMessage = async (message = input) => {
+    // Memoized to fix exhaustive-deps warning
+    const handleSendMessage = useCallback(async (message = input) => {
         if ((message.trim() === '' && !imageUpload) || !isAuthenticated || !db || !userId) return;
 
         if (hasExceededLimit) {
@@ -487,7 +488,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
             return;
         }
 
-        // --- IMAGE LIMIT LOGIC ---
         if (imageUpload) {
             const limit = getImageLimit();
             if (totalImagesUsed >= limit) {
@@ -545,18 +545,22 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 });
                 currentChatId = newChatRef.id;
                 setActiveChatId(currentChatId);
-            } else {
-                if (currentImageUpload) {
-                    await updateDoc(doc(db, `users/${userId}/chats/${currentChatId}`), {
-                        imageCount: increment(1)
-                    });
-                }
+            } else if (currentImageUpload) {
+                await updateDoc(doc(db, `users/${userId}/chats/${currentChatId}`), {
+                    imageCount: increment(1)
+                });
             }
 
             const messagesRef = collection(db, `users/${userId}/chats/${currentChatId}/messages`);
             await addDoc(messagesRef, newUserMessage);
+
             const botResponseText = await getBotResponse(tempMessages, currentImageUpload);
-            await addDoc(messagesRef, { sender: 'bot', text: botResponseText, timestamp: serverTimestamp() });
+
+            await addDoc(messagesRef, { 
+                sender: 'bot', 
+                text: botResponseText, 
+                timestamp: serverTimestamp() 
+            });
 
         } catch (error) {
             console.error("Error sending message:", error);
@@ -565,10 +569,11 @@ function NutriBotApp({ isAuthenticated, userId }) {
             setIsLoading(false);
             setIsSendingImage(false);
         }
-    };
+    }, [input, imageUpload, isAuthenticated, db, userId, hasExceededLimit, totalImagesUsed, activeChatId, messages, imagePreview]);
 
-    const toggleSpeechRecognition = () => { /* Keep original */ };
-    const handleKeyPress = (e) => { if (e.key === 'Enter' && !isLoading) handleSendMessage(); };
+    const handleKeyPress = (e) => {
+        if (e.key === 'Enter' && !isLoading) handleSendMessage();
+    };
 
     const renderPage = () => {
         if (!isAuthenticated) return <div className="text-white text-center mt-10">Please log in.</div>;
@@ -583,7 +588,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 isSendingImage={isSendingImage}
                 isListening={isListening}
                 handleSendMessage={handleSendMessage}
-                toggleSpeechRecognition={toggleSpeechRecognition}
+                toggleSpeechRecognition={() => {}} 
                 handleTextToSpeech={handleTextToSpeech}
                 isPlaying={isPlaying}
                 messagesEndRef={messagesEndRef}
@@ -604,8 +609,6 @@ function NutriBotApp({ isAuthenticated, userId }) {
     return (
         <div className="bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 flex justify-center p-1 md:p-1 font-inter text-white">
             <div className="relative w-full max-w-6xl h-[90vh] md:h-[92vh] bg-gray-800 bg-opacity-70 backdrop-filter backdrop-blur-lg shadow-2xl overflow-hidden border border-purple-700/50 flex flex-col md:flex-row">
-
-                {/* Toast Notification */}
                 {toastMessage && (
                     <Toast message={toastMessage} onClose={() => setToastMessage(null)} />
                 )}
@@ -653,10 +656,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                 )}
 
                 {isHistoryVisible && (
-                    <div
-                        className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
-                        onClick={() => setIsHistoryVisible(false)}
-                    />
+                    <div className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden" onClick={() => setIsHistoryVisible(false)} />
                 )}
 
                 <div className="flex-grow flex flex-col overflow-y-auto scrollbar-thin scrollbar-thumb-purple-700 scrollbar-track-gray-800">
@@ -683,19 +683,7 @@ function NutriBotApp({ isAuthenticated, userId }) {
                                 <button onClick={() => setIsHistoryVisible(true)} className="text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors" title="View Chat History">
                                     <Search className="w-4 h-4 md:w-5 h-5" />
                                 </button>
-
                             )}
-                            {isAuthenticated && (
-                                <button
-                                    onClick={() => setIsHistoryVisible(true)}
-                                   className="text-white p-1 md:p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors">
-                                    <Plus className="w-4 h-4 md:w-5 h-5" />
-                                
-                                </button>
-
-
-                            )}
-                            <span>Add or Search</span>
                         </div>
                     </div>
 
