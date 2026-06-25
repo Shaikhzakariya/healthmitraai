@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 
 // --- PlanCard Component ---
-const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) => (
+const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, price }) => (
   <div
     onClick={onClick}
     className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${selected
@@ -31,6 +31,10 @@ const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) =>
     <p className="text-sm font-medium text-purple-600 mb-3">
       Max {tokens.toLocaleString()} AI Tokens
     </p>
+
+    {price > 0 && (
+      <p className="text-xl font-bold text-green-600 mb-4">₹{price} for 30 days</p>
+    )}
 
     <ul className="text-xs text-gray-600 space-y-2">
       {features.map((f, i) => (
@@ -60,8 +64,8 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   const [verificationId, setVerificationId] = useState('');
 
   // --- Timer & Resend States ---
-  const [otpExpiryTime, setOtpExpiryTime] = useState(0); // seconds left until OTP expires
-  const [resendCooldown, setResendCooldown] = useState(0); // seconds until user can resend
+  const [otpExpiryTime, setOtpExpiryTime] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [lastSentTime, setLastSentTime] = useState(0);
 
   // --- UI States ---
@@ -69,17 +73,21 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
 
-  // OTP Timer (60 seconds)
+  const planPricing = {
+    Basic: { price: 0, tokens: 100000 },
+    Premium: { price: 1, tokens: 250000 },
+    Royal: { price: 2, tokens: 500000 }
+  };
+
+  // OTP Timer
   useEffect(() => {
     if (isOtpSent && otpExpiryTime > 0) {
       const timer = setTimeout(() => setOtpExpiryTime(otpExpiryTime - 1), 1000);
       return () => clearTimeout(timer);
     } else if (otpExpiryTime === 0 && isOtpSent) {
-      // OTP expired
       setError('OTP has expired. Please request a new one.');
       setIsOtpSent(false);
       setOtp('');
-      // Start 30-second resend cooldown
       setResendCooldown(60);
     }
   }, [otpExpiryTime, isOtpSent]);
@@ -92,7 +100,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   }, [resendCooldown]);
 
-  // --- Reset phone verification ---
   const handleResetPhone = () => {
     setIsVerified(false);
     setIsOtpSent(false);
@@ -103,7 +110,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setError('');
   };
 
-  // --- Send OTP ---
   const handleSendOtp = async (e) => {
     e.preventDefault();
 
@@ -146,13 +152,13 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
       if (response.ok && data.success && data.verificationId) {
         setVerificationId(data.verificationId);
         setIsOtpSent(true);
-        setOtpExpiryTime(60); // 60 seconds validity
+        setOtpExpiryTime(60);
         setLastSentTime(Date.now());
         setError('');
-        setOtp(''); // Clear previous OTP
+        setOtp('');
       } else {
         setError(data.error || 'Failed to send OTP. Please try again.');
-        setResendCooldown(15); // Short cooldown on failure
+        setResendCooldown(15);
       }
     } catch (err) {
       console.error("OTP Send Error:", err);
@@ -163,7 +169,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   };
 
-  // --- Verify OTP ---
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (!otp || otp.length !== 4) {
@@ -232,30 +237,14 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setLoading(true);
 
     try {
-      const planPricing = {
-        Basic: { price: 0, tokens: 100000 },
-        Premium: { price: 1, tokens: 250000 }, // Test
-        Royal: { price: 2, tokens: 500000 }    // Test
-      };
-
       const selectedPlan = planPricing[plan];
 
-      // Paid Plan
       if (selectedPlan.price > 0) {
-
-        const orderRes = await fetch(
-          '/.netlify/functions/createRazorpayOrder',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              plan,
-              amount: selectedPlan.price
-            })
-          }
-        );
+        const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan, amount: selectedPlan.price })
+        });
 
         const orderData = await orderRes.json();
 
@@ -270,32 +259,20 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           amount: orderData.amount,
           currency: orderData.currency,
           name: "Health Mitra",
-          description: `${plan} Plan Subscription`,
+          description: `${plan} Plan - 30 Days`,
           order_id: orderData.orderId,
 
           handler: async function (response) {
-
             try {
-
-              const verifyRes = await fetch(
-                "/.netlify/functions/verifyRazorpayPayment",
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json"
-                  },
-                  body: JSON.stringify({
-                    razorpay_payment_id:
-                      response.razorpay_payment_id,
-
-                    razorpay_order_id:
-                      response.razorpay_order_id,
-
-                    razorpay_signature:
-                      response.razorpay_signature
-                  })
-                }
-              );
+              const verifyRes = await fetch("/.netlify/functions/verifyRazorpayPayment", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_signature: response.razorpay_signature
+                })
+              });
 
               const verifyData = await verifyRes.json();
 
@@ -310,13 +287,8 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 response.razorpay_order_id,
                 response.razorpay_signature
               );
-
-              setLoading(false);
-
             } catch (err) {
-
               console.error(err);
-
               setError("Unable to verify payment.");
               setLoading(false);
             }
@@ -342,38 +314,25 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
         const rzp = new window.Razorpay(options);
 
         rzp.on("payment.failed", function (response) {
-
-          setError(
-            response.error.description ||
-            "Payment failed."
-          );
-
+          setError(response.error.description || "Payment failed.");
           setLoading(false);
         });
 
         rzp.open();
-
         return;
       }
 
-      // Basic Plan
+      // Basic Plan - Free
       await completeRegistration();
-
       setLoading(false);
 
     } catch (err) {
-
       console.error(err);
-
-      setError(
-        err.message || "Registration failed."
-      );
-
+      setError(err.message || "Registration failed.");
       setLoading(false);
     }
   };
 
-  // New function to finish registration
   const completeRegistration = async (paymentId = null, orderId = null, signature = null) => {
     await onRegister(
       email.trim(),
@@ -382,7 +341,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
       phone.trim(),
       city.trim(),
       plan,
-      paymentId,     // pass these for verification
+      paymentId,
       orderId,
       signature
     );
@@ -467,7 +426,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                       </button>
                     </div>
 
-                    {/* Timer & Resend Info */}
                     <div className="flex items-center justify-between text-sm">
                       <div className="flex items-center gap-2 text-gray-600">
                         <Clock className="w-4 h-4" />
@@ -507,9 +465,9 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
             <div className="space-y-3 pt-2">
               <label className="block text-sm font-medium text-gray-700 text-left mb-2">Choose your plan:</label>
-              <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI features"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} />
-              <PlanCard title="Premium" tokens={250000} features={["All Basic + AI Assistant", "Meal Planner", "Reminders"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} />
-              <PlanCard title="Royal" tokens={500000} features={["Full AI access", "All future tools"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} />
+              <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI features"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} price={0} />
+              <PlanCard title="Premium" tokens={250000} features={["All Basic + AI Assistant", "Meal Planner", "Reminders"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} price={1} />
+              <PlanCard title="Royal" tokens={500000} features={["Full AI access", "All future tools"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} price={2} />
             </div>
 
             <div className="space-y-4">

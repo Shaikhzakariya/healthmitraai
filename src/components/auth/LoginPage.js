@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { LogIn, AlertCircle, Loader2, Mail } from 'lucide-react';
 import { sendPasswordResetEmail } from "firebase/auth";
-import { auth } from "../../firebase/config"; // Adjust path if needed
+import { auth } from "../../firebase/config";
 
 const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification }) => {
   const [email, setEmail] = useState('');
@@ -82,7 +82,6 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
       await sendPasswordResetEmail(auth, resetEmail.trim());
       setResetSuccess(true);
 
-      // Start 60-second cooldown
       let cooldown = 60;
       setResetCooldown(cooldown);
       const interval = setInterval(() => {
@@ -130,8 +129,7 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
             <p className="font-bold text-lg">Verification Required</p>
           </div>
           <p className="text-sm mb-4">
-            Pls verify your email by clicking on the link sent to <strong>{verificationEmail}</strong>.
-            <br />Check inbox & spam.
+            Please verify your email by clicking on the link sent to <strong>{verificationEmail}</strong>.<br />Check inbox & spam.
           </p>
           <button
             onClick={handleResend}
@@ -221,8 +219,7 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
                 <div className="text-green-400 text-6xl mb-4">✓</div>
                 <p className="text-white text-lg mb-2">Check your email!</p>
                 <p className="text-gray-300 text-sm">
-                  A password reset link has been sent to <strong>{resetEmail}</strong>.
-                  <br />Follow the instructions to reset your password.
+                  A password reset link has been sent to <strong>{resetEmail}</strong>.<br />Follow the instructions to reset your password.
                 </p>
                 <button
                   onClick={() => {
