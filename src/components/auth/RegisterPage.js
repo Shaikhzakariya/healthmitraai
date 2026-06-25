@@ -8,18 +8,17 @@ import {
 const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) => (
   <div
     onClick={onClick}
-    className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${
-      selected
-        ? 'border-purple-500 bg-purple-50 shadow-md'
-        : 'border-gray-300 bg-white hover:bg-gray-50'
-    }`}
+    className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${selected
+      ? 'border-purple-500 bg-purple-50 shadow-md'
+      : 'border-gray-300 bg-white hover:bg-gray-50'
+      }`}
   >
     {selected && (
       <div className="absolute -top-3 -right-3 w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center border-2 border-white">
         <Check className="w-4 h-4 text-white" />
       </div>
     )}
-    
+
     <div className="flex items-center mb-3">
       {Icon && (
         <div className="bg-purple-100 p-2 rounded-full mr-3">
@@ -32,7 +31,7 @@ const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon }) =>
     <p className="text-sm font-medium text-purple-600 mb-3">
       Max {tokens.toLocaleString()} AI Tokens
     </p>
-    
+
     <ul className="text-xs text-gray-600 space-y-2">
       {features.map((f, i) => (
         <li key={i} className="flex items-start space-x-2">
@@ -53,13 +52,13 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [plan, setPlan] = useState('Basic');
-  
+
   // --- Verification States ---
   const [otp, setOtp] = useState('');
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [isVerified, setIsVerified] = useState(false);
   const [verificationId, setVerificationId] = useState('');
-  
+
   // --- Timer & Resend States ---
   const [otpExpiryTime, setOtpExpiryTime] = useState(0); // seconds left until OTP expires
   const [resendCooldown, setResendCooldown] = useState(0); // seconds until user can resend
@@ -206,43 +205,188 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   };
 
- const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError('');
-  
-  if (!isVerified) {
-    setError("Please verify your phone number first.");
-    return;
-  }
-  if (password !== confirmPassword) {
-    setError("Passwords do not match.");
-    return;
-  }
-  if (!name.trim() || !email.trim() || !phone.trim() || !city.trim()) {
-    setError("Please fill in all required fields.");
-    return;
-  }
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
 
-  setLoading(true);
-  try {
+    if (!isVerified) {
+      setError("Please verify your phone number first.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
+
+    if (!name.trim() || !email.trim() || !city.trim()) {
+      setError("Please fill in all required fields.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const planPricing = {
+        Basic: { price: 0, tokens: 100000 },
+        Premium: { price: 1, tokens: 250000 }, // Test
+        Royal: { price: 2, tokens: 500000 }    // Test
+      };
+
+      const selectedPlan = planPricing[plan];
+
+      // Paid Plan
+      if (selectedPlan.price > 0) {
+
+        const orderRes = await fetch(
+          '/.netlify/functions/createRazorpayOrder',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              plan,
+              amount: selectedPlan.price
+            })
+          }
+        );
+
+        const orderData = await orderRes.json();
+
+        if (!orderData.success) {
+          setError("Failed to create payment order. Please try again.");
+          setLoading(false);
+          return;
+        }
+
+        const options = {
+          key: orderData.key,
+          amount: orderData.amount,
+          currency: orderData.currency,
+          name: "Health Mitra",
+          description: `${plan} Plan Subscription`,
+          order_id: orderData.orderId,
+
+          handler: async function (response) {
+
+            try {
+
+              const verifyRes = await fetch(
+                "/.netlify/functions/verifyRazorpayPayment",
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify({
+                    razorpay_payment_id:
+                      response.razorpay_payment_id,
+
+                    razorpay_order_id:
+                      response.razorpay_order_id,
+
+                    razorpay_signature:
+                      response.razorpay_signature
+                  })
+                }
+              );
+
+              const verifyData = await verifyRes.json();
+
+              if (!verifyData.success) {
+                setError("Payment verification failed.");
+                setLoading(false);
+                return;
+              }
+
+              await completeRegistration(
+                response.razorpay_payment_id,
+                response.razorpay_order_id,
+                response.razorpay_signature
+              );
+
+              setLoading(false);
+
+            } catch (err) {
+
+              console.error(err);
+
+              setError("Unable to verify payment.");
+              setLoading(false);
+            }
+          },
+
+          modal: {
+            ondismiss: function () {
+              setLoading(false);
+            }
+          },
+
+          prefill: {
+            name,
+            email,
+            contact: phone
+          },
+
+          theme: {
+            color: "#7c3aed"
+          }
+        };
+
+        const rzp = new window.Razorpay(options);
+
+        rzp.on("payment.failed", function (response) {
+
+          setError(
+            response.error.description ||
+            "Payment failed."
+          );
+
+          setLoading(false);
+        });
+
+        rzp.open();
+
+        return;
+      }
+
+      // Basic Plan
+      await completeRegistration();
+
+      setLoading(false);
+
+    } catch (err) {
+
+      console.error(err);
+
+      setError(
+        err.message || "Registration failed."
+      );
+
+      setLoading(false);
+    }
+  };
+
+  // New function to finish registration
+  const completeRegistration = async (paymentId = null, orderId = null, signature = null) => {
     await onRegister(
       email.trim(),
       password,
       name.trim(),
-      phone.trim(),           // ← Ensure phone is trimmed and passed
-      city.trim(),            // ← Ensure city is trimmed and passed
-      plan
+      phone.trim(),
+      city.trim(),
+      plan,
+      paymentId,     // pass these for verification
+      orderId,
+      signature
     );
-  } catch (err) {
-    if (err.code === 'auth/email-already-in-use') {
-      setError('This email is already registered. Please log in instead.');
-    } else {
-      setError(err.message || 'Registration failed. Please try again.');
-    }
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   const showLoginLink = error && (
     error.toLowerCase().includes('exists') ||
@@ -254,7 +398,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     <div className="min-h-screen bg-gray-100 text-gray-900 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="w-full max-w-md mx-auto">
         <div className="bg-white p-8 sm:p-10 rounded-2xl shadow-xl">
-          
+
           <div className="text-center mb-8">
             <div className="flex justify-center mb-4">
               <div className="bg-green-100 p-4 rounded-full">
@@ -282,7 +426,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            
+
             <div className="space-y-4">
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
 
@@ -372,7 +516,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create Password" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
               <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Password" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
             </div>
-            
+
             <div className="space-y-6 pt-2">
               <button
                 type="submit"
@@ -387,7 +531,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 <span className="flex-shrink mx-4 text-gray-500 text-sm">OR</span>
                 <div className="flex-grow border-t border-gray-300"></div>
               </div>
-              
+
               <button type="button" onClick={() => onGoogleLogin(plan)} className="w-full flex items-center justify-center p-3 rounded-xl bg-white text-gray-700 border border-gray-300 shadow-sm hover:bg-gray-50 font-bold">
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5 mr-3" />
                 Sign up with Google

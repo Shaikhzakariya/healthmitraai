@@ -1699,7 +1699,6 @@ export default LoginPage;
 
 
 
-4)
 
 // nutri/src/components/auth/RegisterPhoneVerification.js
 import React, { useState } from 'react';
