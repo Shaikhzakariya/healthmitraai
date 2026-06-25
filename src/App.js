@@ -692,7 +692,6 @@ const App = () => {
           setUserPlan("Basic");
           setTotalTokensUsed(0);
           setMaxTokens(100000);
-          showCustomModal("Please verify your email before logging in.");
           setLoading(false);
           return;
         }
