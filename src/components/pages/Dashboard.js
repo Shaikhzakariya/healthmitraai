@@ -711,7 +711,7 @@ const Dashboard = () => {
             >
               <StatCard
                 title="Latest Glucose"
-                value={`${processedData.latestGlucose || "N/A"}`}
+                value={`${processedData.latestGlucose || "0"}`}
                 unit="mg/dL"
                 icon={<Droplet className="w-8 h-8 text-white" />}
                 color="blue"
