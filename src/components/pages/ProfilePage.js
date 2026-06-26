@@ -8,11 +8,19 @@ import {
 import AppContext from "../../contexts/AppContext";
 import {
   User,
+  Edit,
+  Save,
   Phone,
   MapPin,
   Mail,
   Award,
+  Loader2,
+  Palette,
+  Shield,
   Trophy,
+  CreditCard,
+  Clock,
+  AlertTriangle,
   Calendar,
   Hash,
   ArrowRight,
@@ -22,7 +30,9 @@ const ProfilePage = ({ showCustomModal }) => {
   const {
     db,
     userId,
+    isAuthenticated,
     userPlan,
+    totalTokensUsed: contextTokensUsed,
     renewPlan,
     planExpiry,
     nextPlan,
@@ -38,7 +48,13 @@ const ProfilePage = ({ showCustomModal }) => {
     uid: "",
   });
 
+  const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [tempData, setTempData] = useState({});
+  const [themeColor, setThemeColor] = useState(
+    localStorage.getItem("themeColor") || "#ffffff"
+  );
 
   const [maxTokens, setMaxTokens] = useState(100000);
   const [challengesTokenCredits, setChallengesTokenCredits] = useState(0);
@@ -51,6 +67,9 @@ const ProfilePage = ({ showCustomModal }) => {
     Premium: 250000,
     Royal: 500000,
   };
+
+  // Check if user already has 2 plans (Current + Upcoming)
+  const hasTwoPlans = !!nextPlan;
 
   const syncTokenCalculations = useCallback((data) => {
     const baseMax = data.maxTokens || PLAN_MAX_TOKENS[data.membershipPlan] || 100000;
@@ -118,6 +137,48 @@ const ProfilePage = ({ showCustomModal }) => {
 
   const tokenPercentage = totalTokens > 0 ? Math.min((totalTokensUsed / totalTokens) * 100, 100) : 0;
 
+  const handleEditToggle = () => {
+    setIsEditing(!isEditing);
+    if (!isEditing) {
+      setTempData({
+        name: userData.name,
+        phone: userData.phone,
+        city: userData.city,
+      });
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setTempData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSave = async () => {
+    if (!db || !userId) return;
+    setIsSaving(true);
+    try {
+      const userDocRef = doc(db, `users/${userId}`);
+      await updateDoc(userDocRef, {
+        name: tempData.name,
+        phone: tempData.phone,
+        city: tempData.city,
+        updatedAt: serverTimestamp(),
+      });
+      setUserData((prev) => ({
+        ...prev,
+        name: tempData.name,
+        phone: tempData.phone,
+        city: tempData.city,
+      }));
+      setIsEditing(false);
+      showCustomModal("Profile updated successfully!");
+    } catch (error) {
+      showCustomModal("Failed to update profile.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   if (isLoading) {
     return <div className="p-8 text-center">Loading profile...</div>;
   }
@@ -147,7 +208,7 @@ const ProfilePage = ({ showCustomModal }) => {
           </p>
         )}
 
-        {/* Upcoming Plan - CORRECT LOGIC */}
+        {/* Upcoming Plan */}
         {nextPlan && nextPlanExpiry && (
           <div className="mt-6 p-5 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-300 rounded-2xl">
             <div className="flex items-center gap-3 mb-3">
@@ -155,38 +216,51 @@ const ProfilePage = ({ showCustomModal }) => {
               <p className="font-semibold text-amber-700 text-lg">Upcoming Plan</p>
             </div>
             <p className="text-2xl font-bold text-amber-800">{nextPlan}</p>
-            
             <p className="text-amber-600 mt-2">
               Starts on <span className="font-medium">{formatDate(planExpiry)}</span>
             </p>
-            
             <p className="text-xs text-amber-500 mt-1">
               Valid until {formatDate(nextPlanExpiry)}
             </p>
-            
             <p className="text-xs text-amber-500 mt-3">
               After your current {userPlan} plan expires
             </p>
           </div>
         )}
 
+        {/* Warning for 3rd Plan */}
+        {hasTwoPlans && (
+          <div className="mt-4 p-4 bg-red-50 border border-red-300 rounded-2xl flex gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-medium text-red-700">You already have two plans active.</p>
+              <p className="text-sm text-red-600">You cannot purchase another plan until the upcoming plan starts.</p>
+            </div>
+          </div>
+        )}
+
         <div className="flex gap-3 mt-8">
           <button 
             onClick={() => renewPlan('Premium')} 
-            className="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-3.5 rounded-2xl font-semibold transition"
+            disabled={hasTwoPlans}
+            className={`flex-1 py-3.5 rounded-2xl font-semibold transition ${hasTwoPlans 
+              ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+              : 'bg-purple-600 hover:bg-purple-700 text-white'}`}
           >
-            Renew Premium - ₹1
+            Renew Premium - ₹149 (30 days)
           </button>
           <button 
             onClick={() => renewPlan('Royal')} 
-            className="flex-1 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white py-3.5 rounded-2xl font-semibold transition"
+            disabled={hasTwoPlans}
+            className={`flex-1 py-3.5 rounded-2xl font-semibold transition ${hasTwoPlans 
+              ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+              : 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white'}`}
           >
-            Upgrade to Royal - ₹2
+            Renew Royal - ₹299 (30 days)
           </button>
         </div>
       </div>
 
-      {/* Personal Information, Challenges, AI Stats - unchanged */}
       {/* Personal Information */}
       <div className="bg-white border border-gray-200 rounded-3xl shadow p-6 mb-6">
         <h2 className="text-xl font-semibold flex items-center gap-2 mb-5">
