@@ -1,11 +1,14 @@
+// components/auth/RegisterPage.jsx
 import React, { useState, useEffect } from 'react';
 import {
   UserPlus, Check, User, Star, Crown,
   Loader2, CheckCircle2, AlertCircle, X, Clock
 } from 'lucide-react';
 
+import { PLAN_CONFIG, DURATIONS, calculatePlanPrice } from "../../config/plans";
+
 // --- PlanCard Component ---
-const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, price }) => (
+const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, price, duration }) => (
   <div
     onClick={onClick}
     className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${selected
@@ -33,7 +36,9 @@ const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, pric
     </p>
 
     {price > 0 && (
-      <p className="text-xl font-bold text-green-600 mb-4">₹{price} for 30 days</p>
+      <p className="text-xl font-bold text-green-600 mb-4">
+        ₹{price} for {duration} {duration > 1 ? 'Months' : 'Month'}
+      </p>
     )}
 
     <ul className="text-xs text-gray-600 space-y-2">
@@ -56,6 +61,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [plan, setPlan] = useState('Basic');
+  const [durationMonths, setDurationMonths] = useState(1);
 
   // --- Verification States ---
   const [otp, setOtp] = useState('');
@@ -66,18 +72,11 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   // --- Timer & Resend States ---
   const [otpExpiryTime, setOtpExpiryTime] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const [lastSentTime, setLastSentTime] = useState(0);
 
   // --- UI States ---
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
-
-  const planPricing = {
-    Basic: { price: 0, tokens: 100000 },
-    Premium: { price: 1, tokens: 250000 },
-    Royal: { price: 2, tokens: 500000 }
-  };
 
   // OTP Timer
   useEffect(() => {
@@ -112,12 +111,10 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
-
     if (!phone || phone.length !== 10) {
       setError('Please enter a valid 10-digit phone number.');
       return;
     }
-
     if (resendCooldown > 0) {
       setError(`Please wait ${resendCooldown} seconds before requesting a new OTP.`);
       return;
@@ -153,7 +150,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
         setVerificationId(data.verificationId);
         setIsOtpSent(true);
         setOtpExpiryTime(60);
-        setLastSentTime(Date.now());
         setError('');
         setOtp('');
       } else {
@@ -195,7 +191,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
         setError('');
       } else {
         const msg = data.message || 'Invalid OTP.';
-        setError(msg.includes('expired') ? 'OTP has expired. Please request a new one.' : msg);
+        setError(msg);
         if (msg.includes('expired') || msg.includes('invalid')) {
           setResendCooldown(60);
           setIsOtpSent(false);
@@ -237,13 +233,18 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setLoading(true);
 
     try {
-      const selectedPlan = planPricing[plan];
+      const selectedPlanConfig = PLAN_CONFIG[plan];
+      const amount = calculatePlanPrice(plan, durationMonths);
 
-      if (selectedPlan.price > 0) {
+      if (selectedPlanConfig.pricePerMonth > 0) {
         const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan, amount: selectedPlan.price })
+          body: JSON.stringify({ 
+            plan, 
+            durationMonths, 
+            amount 
+          })
         });
 
         const orderData = await orderRes.json();
@@ -258,8 +259,8 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           key: orderData.key,
           amount: orderData.amount,
           currency: orderData.currency,
-          name: "Health Mitra",
-          description: `${plan} Plan - 30 Days`,
+          name: "Health Mitrai",
+          description: `${plan} Plan - ${durationMonths} Month${durationMonths > 1 ? 's' : ''}`,
           order_id: orderData.orderId,
 
           handler: async function (response) {
@@ -284,8 +285,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
               await completeRegistration(
                 response.razorpay_payment_id,
-                response.razorpay_order_id,
-                response.razorpay_signature
+                response.razorpay_order_id
               );
             } catch (err) {
               console.error(err);
@@ -333,7 +333,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   };
 
-  const completeRegistration = async (paymentId = null, orderId = null, signature = null) => {
+  const completeRegistration = async (paymentId = null, orderId = null) => {
     await onRegister(
       email.trim(),
       password,
@@ -341,9 +341,9 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
       phone.trim(),
       city.trim(),
       plan,
+      durationMonths,
       paymentId,
-      orderId,
-      signature
+      orderId
     );
   };
 
@@ -387,9 +387,23 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           <form onSubmit={handleSubmit} className="space-y-6">
 
             <div className="space-y-4">
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+              <input 
+                type="text" 
+                value={name} 
+                onChange={(e) => setName(e.target.value)} 
+                placeholder="Full Name" 
+                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                required 
+              />
 
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+              <input 
+                type="email" 
+                value={email} 
+                onChange={(e) => setEmail(e.target.value)} 
+                placeholder="Email Address" 
+                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                required 
+              />
 
               {/* PHONE VERIFICATION SECTION */}
               <div className="relative">
@@ -460,19 +474,86 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 )}
               </div>
 
-              <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+              <input 
+                type="text" 
+                value={city} 
+                onChange={(e) => setCity(e.target.value)} 
+                placeholder="City" 
+                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                required 
+              />
             </div>
 
+            {/* Plan Selection */}
             <div className="space-y-3 pt-2">
-              <label className="block text-sm font-medium text-gray-700 text-left mb-2">Choose your plan:</label>
-              <PlanCard title="Basic" tokens={100000} features={["Core trackers", "Limited AI features"]} selected={plan === 'Basic'} onClick={() => setPlan('Basic')} icon={User} price={0} />
-              <PlanCard title="Premium" tokens={250000} features={["All Basic + AI Assistant", "Meal Planner", "Reminders"]} selected={plan === 'Premium'} onClick={() => setPlan('Premium')} icon={Star} price={1} />
-              <PlanCard title="Royal" tokens={500000} features={["Full AI access", "All future tools"]} selected={plan === 'Royal'} onClick={() => setPlan('Royal')} icon={Crown} price={2} />
+              <label className="block text-sm font-medium text-gray-700 text-left mb-2">Choose your plan & duration:</label>
+              
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Duration</label>
+                <select 
+                  value={durationMonths} 
+                  onChange={(e) => setDurationMonths(Number(e.target.value))}
+                  className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500"
+                >
+                  {DURATIONS.map((d) => (
+                    <option key={d.months} value={d.months}>
+                      {d.label} {d.discount > 0 && `(${d.discount * 100}% OFF)`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <PlanCard 
+                title="Basic" 
+                tokens={100000} 
+                features={["Core trackers", "Limited AI features"]} 
+                selected={plan === 'Basic'} 
+                onClick={() => setPlan('Basic')} 
+                icon={User} 
+                price={0} 
+                duration={durationMonths} 
+              />
+
+              <PlanCard 
+                title="Premium" 
+                tokens={250000} 
+                features={["AI Assistant", "Meal Planner", "Reminders"]} 
+                selected={plan === 'Premium'} 
+                onClick={() => setPlan('Premium')} 
+                icon={Star} 
+                price={calculatePlanPrice('Premium', durationMonths)} 
+                duration={durationMonths} 
+              />
+
+              <PlanCard 
+                title="Royal" 
+                tokens={500000} 
+                features={["Full AI access", "Priority Support", "All Tools"]} 
+                selected={plan === 'Royal'} 
+                onClick={() => setPlan('Royal')} 
+                icon={Crown} 
+                price={calculatePlanPrice('Royal', durationMonths)} 
+                duration={durationMonths} 
+              />
             </div>
 
             <div className="space-y-4">
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create Password" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
-              <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Password" className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+              <input 
+                type="password" 
+                value={password} 
+                onChange={(e) => setPassword(e.target.value)} 
+                placeholder="Create Password" 
+                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                required 
+              />
+              <input 
+                type="password" 
+                value={confirmPassword} 
+                onChange={(e) => setConfirmPassword(e.target.value)} 
+                placeholder="Confirm Password" 
+                className="w-full p-3 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                required 
+              />
             </div>
 
             <div className="space-y-6 pt-2">
@@ -490,7 +571,11 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 <div className="flex-grow border-t border-gray-300"></div>
               </div>
 
-              <button type="button" onClick={() => onGoogleLogin(plan)} className="w-full flex items-center justify-center p-3 rounded-xl bg-white text-gray-700 border border-gray-300 shadow-sm hover:bg-gray-50 font-bold">
+              <button 
+                type="button" 
+                onClick={() => onGoogleLogin(plan, durationMonths)} 
+                className="w-full flex items-center justify-center p-3 rounded-xl bg-white text-gray-700 border border-gray-300 shadow-sm hover:bg-gray-50 font-bold"
+              >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5 mr-3" />
                 Sign up with Google
               </button>

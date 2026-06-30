@@ -1,2 +1,19 @@
 passBase64: WmFrT21hckAyNjUyMTIz
 Cus Id: C-143622AC4FFE46F
+curl -X POST
+var request = require('request');
+var options = {
+'method': 'POST',
+'url': 'https://cpaas.messagecentral.com/verification/v3/send?countryCode=91&customerId=C-143622AC4FFE46F&flowType=WHATSAPP&mobileNumber=7718826537',
+'headers': {
+'authToken': eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJDLTE0MzYyMkFDNEZGRTQ2RiIsImlhdCI6MTc2NjY0NTU4MSwiZXhwIjoxOTI0MzI1NTgxfQ.GXP-xqGyNveQpAuImKN-35cYDkIIpqigj8d2zwzdrHB3SIvETbxT2c0POdvBW1mNJfS7wtvFcQJF9tf5H4qFow
+}
+};
+request(options, function (error, response) {
+if (error) throw new Error(error);
+console.log(response.body);
+});
+
+curl -X POST "https://cpaas.messagecentral.com/verification/v3/send?countryCode=91&customerId=C-143622AC4FFE46F&flowType=WHATSAPP&mobileNumber=7718826537" \
+  -H "Content-Type: application/json" \
+  -H "authToken: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJDLTE0MzYyMkFDNEZGRTQ2RiIsImlhdCI6MTc2NjY0NTU4MSwiZXhwIjoxOTI0MzI1NTgxfQ.GXP-xqGyNveQpAuImKN-35cYDkIIpqigj8d2zwzdrHB3SIvETbxT2c0POdvBW1mNJfS7wtvFcQJF9tf5H4qFow"

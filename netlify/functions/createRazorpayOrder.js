@@ -7,17 +7,36 @@ const razorpay = new Razorpay({
 
 exports.handler = async (event) => {
     if (event.httpMethod !== 'POST') {
-        return { statusCode: 405, body: 'Method Not Allowed' };
+        return { 
+            statusCode: 405, 
+            body: 'Method Not Allowed' 
+        };
     }
 
-    const { plan, amount } = JSON.parse(event.body);
-
     try {
+        const { plan, durationMonths = 1, amount } = JSON.parse(event.body);
+
+        // Validate inputs
+        if (!plan || !amount || amount <= 0) {
+            return {
+                statusCode: 400,
+                body: JSON.stringify({ 
+                    success: false, 
+                    error: "Invalid plan or amount" 
+                })
+            };
+        }
+
         const options = {
-            amount: amount * 100,           // paise
+            amount: amount * 100,           // Convert to paise
             currency: "INR",
-            receipt: `receipt_${Date.now()}`,
+            receipt: `receipt_${Date.now()}_${plan}`,
             payment_capture: 1,
+            notes: {
+                plan: plan,
+                durationMonths: durationMonths,
+                description: `${plan} Plan - ${durationMonths} Month${durationMonths > 1 ? 's' : ''}`
+            }
         };
 
         const order = await razorpay.orders.create(options);
@@ -30,14 +49,20 @@ exports.handler = async (event) => {
                 orderId: order.id,
                 amount: order.amount,
                 currency: order.currency,
-                plan
+                plan: plan,
+                durationMonths: durationMonths,
+                receipt: order.receipt
             })
-
         };
+
     } catch (error) {
+        console.error("Razorpay Order Creation Error:", error);
         return {
             statusCode: 500,
-            body: JSON.stringify({ success: false, error: error.message })
+            body: JSON.stringify({ 
+                success: false, 
+                error: error.message 
+            })
         };
     }
 };

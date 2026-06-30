@@ -61,6 +61,8 @@ import {
   Clock
 } from "lucide-react";
 import { motion, AnimatePresence } from 'framer-motion';
+import { PLAN_CONFIG, DURATIONS, calculatePlanPrice,calculateTotalTokens } from "./config/plans";
+import { arrayUnion } from "firebase/firestore";
 import { auth, db } from "./firebase/config";
 import AppContext from "./contexts/AppContext";
 import LoginPage from "./components/auth/LoginPage";
@@ -391,10 +393,10 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
 
   const saveProfile = async (paymentId = null, orderId = null) => {
     try {
-     const userRef = doc(db, "users", user.uid);
+      const userRef = doc(db, "users", user.uid);
       const maxTokensVal = planPricing[plan].tokens;
-      const newExpiry = plan !== "Basic" 
-        ? new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString() 
+      const newExpiry = plan !== "Basic"
+        ? new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString()
         : null;
 
       await updateDoc(userRef, {
@@ -411,7 +413,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
         planExpiry: newExpiry,
       });
 
-     onComplete(plan, maxTokensVal, newExpiry);
+      onComplete(plan, maxTokensVal, newExpiry);
       setMessage({ type: "success", text: "Profile completed successfully!" });
     } catch (e) {
       console.error(e);
@@ -449,29 +451,29 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
-            <input 
-              value={city} 
-              onChange={e => setCity(e.target.value)} 
-              placeholder="Enter your city" 
-              className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all" 
+            <input
+              value={city}
+              onChange={e => setCity(e.target.value)}
+              placeholder="Enter your city"
+              className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
             <div className="flex gap-2">
-              <input 
-                value={phone} 
-                onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} 
-                placeholder="10-digit number" 
-                className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all" 
-                disabled={isOtpSent || isVerified} 
+              <input
+                value={phone}
+                onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit number"
+                className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                disabled={isOtpSent || isVerified}
               />
               {!isOtpSent && !isVerified && (
-                <button 
-                  type="button" 
-                  onClick={handleSendOtp} 
-                  disabled={loading || phone.length !== 10} 
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={loading || phone.length !== 10}
                   className="bg-purple-600 hover:bg-purple-700 text-white px-5 rounded-xl font-medium disabled:opacity-50 transition-colors whitespace-nowrap"
                 >
                   {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send OTP"}
@@ -483,11 +485,11 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
           {isOtpSent && !isVerified && (
             <div className="animate-fadeIn space-y-3">
               <label className="block text-sm font-medium text-gray-700">Enter OTP</label>
-              <input 
-                value={otp} 
-                onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))} 
-                placeholder="Enter 4-digit OTP" 
-                className="w-full p-3 rounded-xl border border-purple-300 focus:ring-2 focus:ring-purple-500 outline-none" 
+              <input
+                value={otp}
+                onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="Enter 4-digit OTP"
+                className="w-full p-3 rounded-xl border border-purple-300 focus:ring-2 focus:ring-purple-500 outline-none"
                 maxLength={4}
               />
               <div className="flex justify-between items-center text-xs">
@@ -495,17 +497,17 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
                   <Clock className="w-3 h-3" />
                   <span>Expires in <strong>{otpExpiryTime}s</strong></span>
                 </div>
-                <button 
-                  type="button" 
-                  onClick={handleSendOtp} 
-                  disabled={resendCooldown > 0 || loading} 
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={resendCooldown > 0 || loading}
                   className={`font-medium ${resendCooldown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-purple-600 hover:underline'}`}
                 >
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend OTP"}
                 </button>
               </div>
-              <button 
-                onClick={handleVerifyOtp} 
+              <button
+                onClick={handleVerifyOtp}
                 disabled={loading || otp.length !== 4}
                 className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl font-bold"
               >
@@ -514,7 +516,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
             </div>
           )}
 
-          <button 
+          <button
             onClick={handleCompleteProfile}
             disabled={loading || !isVerified || !city.trim()}
             className="w-full mt-6 bg-gradient-to-r from-green-600 to-teal-500 text-white py-3.5 rounded-xl font-bold shadow-lg hover:from-green-700 hover:to-teal-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2 text-lg"
@@ -566,12 +568,15 @@ const App = () => {
     const userDocSnap = await getDoc(userDocRef);
 
     let membershipPlan = registrationData.plan || 'Basic';
-    let maxTokensVal = 100000;
-    let expiryDate = null;
+    let durationMonths = registrationData.durationMonths || 1;
+    let maxTokensVal = PLAN_CONFIG[membershipPlan]?.tokens || 100000;
+    let planStartDate = null;
+    let planExpiry = null;
 
     if (membershipPlan !== 'Basic') {
-      expiryDate = new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString();
-      maxTokensVal = membershipPlan === 'Premium' ? 250000 : 500000;
+      planStartDate = new Date().toISOString();
+      planExpiry = new Date(Date.now() + durationMonths * 30 * 24 * 60 * 60 * 1000).toISOString();
+      maxTokensVal = calculateTotalTokens(membershipPlan, durationMonths);   // ← FIXED
     }
 
     const profileData = {
@@ -590,12 +595,15 @@ const App = () => {
       createdAt: serverTimestamp(),
       membershipPlan,
       maxTokens: maxTokensVal,
-      planExpiry: expiryDate,
+      planStartDate,
+      planExpiry,
       nextPlan: null,
+      nextPlanStartDate: null,
       nextPlanExpiry: null,
       isPaid: membershipPlan !== "Basic",
       paymentId: registrationData.paymentId || null,
       orderId: registrationData.orderId || null,
+      paymentHistory: []
     };
 
     if (!userDocSnap.exists()) {
@@ -605,133 +613,167 @@ const App = () => {
       const existing = userDocSnap.data();
       const updates = {};
 
+      // Handle paid plan registration / upgrade during registration
       if (registrationData.plan && registrationData.plan !== 'Basic') {
         updates.membershipPlan = registrationData.plan;
-        updates.maxTokens = registrationData.plan === 'Premium' ? 250000 : 500000;
-        updates.planExpiry = new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString();
-        updates.totalTokens = updates.maxTokens;
+        updates.maxTokens = calculateTotalTokens(registrationData.plan, durationMonths);
+        updates.planStartDate = planStartDate;
+        updates.planExpiry = planExpiry;
+        updates.totalTokens = updates.maxTokens;;
         updates.totalTokensUsed = 0;
-        updates.remainingTokens = updates.maxTokens;
+        updates.remainingTokens = updates.maxTokens;;
         updates.remainingTokensLastUpdated = serverTimestamp();
         updates.isPaid = true;
         updates.paymentId = registrationData.paymentId || existing.paymentId;
         updates.orderId = registrationData.orderId || existing.orderId;
+
+        // Add to payment history
+        // Replace the paymentHistory part with:
+        updates.paymentHistory = arrayUnion({
+          id: registrationData.paymentId,
+          orderId: registrationData.orderId,
+          plan: registrationData.plan,
+          durationMonths: durationMonths,
+          amount: calculatePlanPrice(registrationData.plan, durationMonths),
+          timestamp: new Date().toISOString(),     // ← Use normal Date
+          type: "new"
+        });
       }
 
       if (Object.keys(updates).length > 0) {
         await updateDoc(userDocRef, updates);
         return { ...existing, ...updates };
       }
+
       return existing;
     }
   };
 
- const renewPlan = async (newPlan) => {
-  if (!userId) {
-    showCustomModal("Please login first");
-    return;
-  }
+  const purchasePlan = async (targetPlan, durationMonths = 1) => {
+    if (!userId) {
+      showCustomModal("Please login first");
+      return;
+    }
 
-  const planPricing = { Premium: 1, Royal: 2 };
-  const amount = planPricing[newPlan];
-  if (!amount) return;
+    if (nextPlan) {
+      showCustomModal("You already have an upcoming plan scheduled.");
+      return;
+    }
 
-  try {
-    const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: newPlan, amount })
-    });
+    const amount = calculatePlanPrice(targetPlan, durationMonths); // Import from plans.js
 
-    const orderData = await orderRes.json();
-    if (!orderData.success) throw new Error("Failed to create order");
+    try {
+      const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: targetPlan, durationMonths, amount })
+      });
 
-    const options = {
-      key: orderData.key,
-      amount: orderData.amount,
-      currency: orderData.currency,
-      name: "Health Mitra",
-      description: `${newPlan} Plan Purchase`,
-      order_id: orderData.orderId,
-      handler: async (response) => {
-        const verifyRes = await fetch('/.netlify/functions/verifyRazorpayPayment', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_signature: response.razorpay_signature
-          })
-        });
+      const orderData = await orderRes.json();
+      if (!orderData.success) throw new Error("Failed to create order");
 
-        const verifyData = await verifyRes.json();
-        if (verifyData.success) {
-          const userRef = doc(db, "users", userId);
-          const now = new Date();
+      const options = {
+        key: orderData.key,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "Health Mitrai",
+        description: `${targetPlan} Plan - ${durationMonths} Month${durationMonths > 1 ? 's' : ''}`,
+        order_id: orderData.orderId,
+        handler: async (response) => {
+          const verifyRes = await fetch('/.netlify/functions/verifyRazorpayPayment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature
+            })
+          });
 
-          if (planExpiry && new Date(planExpiry) > now && userPlan !== newPlan) {
-            // === Sequential Upgrade ===
-            const currentEndDate = new Date(planExpiry);
-            const newExpiry = new Date(currentEndDate.getTime() + 1 * 24 * 60 * 60 * 1000);
-
-            await updateDoc(userRef, {
-              membershipPlan: userPlan,
-              nextPlan: newPlan,
-              planExpiry: currentEndDate.toISOString(),
-              nextPlanExpiry: newExpiry.toISOString(),
-              maxTokens: userPlan === 'Premium' ? 250000 : 500000,
-              isPaid: true,
-              paymentId: response.razorpay_payment_id,
-              orderId: response.razorpay_order_id,
-            });
-
-            // Update local state immediately
-            setNextPlan(newPlan);
-            setNextPlanExpiry(newExpiry.toISOString());
-
-            showCustomModal(`🎉 ${newPlan} Plan scheduled!\nIt will start after your current ${userPlan} plan expires.`);
-          } else {
-            // === Immediate Activation ===
-            const newExpiry = new Date(now.getTime() + 1 * 24 * 60 * 60 * 1000);
-            const newMaxTokens = newPlan === 'Premium' ? 250000 : 500000;
-
-            await updateDoc(userRef, {
-              membershipPlan: newPlan,
-              planExpiry: newExpiry.toISOString(),
-              nextPlan: null,
-              nextPlanExpiry: null,
-              maxTokens: newMaxTokens,
-              totalTokens: newMaxTokens,
-              totalTokensUsed: 0,
-              remainingTokens: newMaxTokens,
-              remainingTokensLastUpdated: serverTimestamp(),
-              isPaid: true,
-              paymentId: response.razorpay_payment_id,
-              orderId: response.razorpay_order_id,
-            });
-
-            setUserPlan(newPlan);
-            setMaxTokens(newMaxTokens);
-            setTotalTokensUsed(0);
-            setPlanExpiry(newExpiry.toISOString());
-            setNextPlan(null);
-            setNextPlanExpiry(null);
-
-            showCustomModal(`🎉 ${newPlan} Plan activated!\nValid for next 30 days.`);
+          const verifyData = await verifyRes.json();
+          if (verifyData.success) {
+            await activatePlanAfterPayment(targetPlan, durationMonths, response.razorpay_payment_id, response.razorpay_order_id);
           }
-        }
-      },
-      prefill: { name: "User", email: "user@healthmitrai.com" },
-      theme: { color: "#7c3aed" }
+        },
+        prefill: { name: "User", email: "user@healthmitrai.com", contact: "" },
+        theme: { color: "#7c3aed" }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      console.error(err);
+      showCustomModal("Payment failed. Please try again.");
+    }
+  };
+
+  const activatePlanAfterPayment = async (targetPlan, durationMonths, paymentId, orderId) => {
+    const userRef = doc(db, "users", userId);
+    const now = new Date();
+    const currentExpiryDate = planExpiry ? new Date(planExpiry) : now;
+
+    let newStartDate, newExpiryDate;
+
+    const paymentEntry = {
+      id: paymentId,
+      orderId,
+      plan: targetPlan,
+      durationMonths,
+      amount: calculatePlanPrice(targetPlan, durationMonths),
+      timestamp: now.toISOString(),           // ← Use client timestamp
+      type: (userPlan === targetPlan) ? "renew" : "upgrade"
     };
 
-    const rzp = new window.Razorpay(options);
-    rzp.open();
-  } catch (err) {
-    console.error(err);
-    showCustomModal("Payment failed. Please try again.");
-  }
-};
+    if (currentExpiryDate > now && userPlan !== "Basic") {
+      // Queue as next plan
+      newStartDate = currentExpiryDate;
+      newExpiryDate = new Date(currentExpiryDate.getTime() + durationMonths * 30 * 24 * 60 * 60 * 1000);
+
+      await updateDoc(userRef, {
+        nextPlan: targetPlan,
+        nextPlanStartDate: newStartDate.toISOString(),
+        nextPlanExpiry: newExpiryDate.toISOString(),
+        paymentHistory: arrayUnion(paymentEntry)   // ← Fixed
+      });
+
+      setNextPlan(targetPlan);
+      setNextPlanExpiry(newExpiryDate.toISOString());
+      showCustomModal(`🎉 ${targetPlan} plan scheduled! It will activate after your current plan expires.`);
+    } else {
+      // Immediate activation
+      newStartDate = now;
+      newExpiryDate = new Date(now.getTime() + durationMonths * 30 * 24 * 60 * 60 * 1000);
+
+      const config = PLAN_CONFIG[targetPlan];
+      const newMaxTokens =calculateTotalTokens(targetPlan, durationMonths);
+
+      await updateDoc(userRef, {
+        membershipPlan: targetPlan,
+        planStartDate: newStartDate.toISOString(),
+        planExpiry: newExpiryDate.toISOString(),
+        nextPlan: null,
+        nextPlanStartDate: null,
+        nextPlanExpiry: null,
+        maxTokens: newMaxTokens,
+        totalTokens: newMaxTokens,
+        remainingTokens: newMaxTokens,
+        totalTokensUsed: 0,
+        isPaid: true,
+        paymentId,
+        orderId,
+        paymentHistory: arrayUnion(paymentEntry)   // ← Fixed
+      });
+
+      setUserPlan(targetPlan);
+      setPlanExpiry(newExpiryDate.toISOString());
+      setMaxTokens(newMaxTokens);
+      setTotalTokensUsed(0);
+      setNextPlan(null);
+      setNextPlanExpiry(null);
+
+      showCustomModal(`🎉 ${targetPlan} Plan activated for ${durationMonths} month${durationMonths > 1 ? 's' : ''}!`);
+    }
+  };
 
   const checkUserExists = async (value, type) => {
     try {
@@ -776,15 +818,26 @@ const App = () => {
     }
   };
 
-  const handleRegister = async (email, password, name, phone, city, plan, paymentId, orderId) => {
+  const handleRegister = async (email, password, name, phone, city, plan, durationMonths = 1, paymentId, orderId) => {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       await updateProfile(user, { displayName: name });
-      await ensureUserProfile(user, { name, phone, city, plan, paymentId, orderId });
+
+      await ensureUserProfile(user, {
+        name,
+        phone,
+        city,
+        plan,
+        durationMonths,
+        paymentId,
+        orderId
+      });
+
       await sendEmailVerification(user, { url: "https://healthmitrai.netlify.app" });
       await signOut(auth);
-      showCustomModal(`Registration successful! 🎉\n\nVerification email sent to ${email}.\n\nPlease verify your email before logging in.`, () => setCurrentPage("login"));
+
+      showCustomModal(`Registration successful! 🎉\n\nVerification email sent to ${email}.`, () => setCurrentPage("login"));
     } catch (error) {
       console.error(error);
       throw error;
@@ -1022,7 +1075,8 @@ const App = () => {
   return (
     <AppContext.Provider value={{
       db, auth, userId, showCustomModal, isAuthenticated, themeColor, userPlan,
-      updateUserTokens, totalTokensUsed, maxTokens, hasExceededLimit, planExpiry, renewPlan,
+      updateUserTokens, totalTokensUsed, maxTokens, hasExceededLimit, planExpiry,
+      purchasePlan,   // ← Change from renewPlan to purchasePlan
       nextPlan, nextPlanExpiry
     }}>
       <style>{`
@@ -1088,16 +1142,16 @@ const App = () => {
         <LogoutConfirmModal isOpen={showLogoutModal} onClose={closeLogoutModal} onConfirm={confirmLogout} />
 
         {isAuthenticated && !isProfileComplete && (
-         <CompleteProfileModal 
-            user={auth.currentUser} 
-            db={db} 
+          <CompleteProfileModal
+            user={auth.currentUser}
+            db={db}
             onComplete={(newPlan, newTokens, newExpiry) => {
               setIsProfileComplete(true);
               setUserPlan(newPlan);
               setMaxTokens(newTokens);
               setPlanExpiry(newExpiry);        // ← This was the main fix
               setTotalTokensUsed(0);
-            }} 
+            }}
           />
         )}
       </div>
