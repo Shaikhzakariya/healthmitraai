@@ -4,53 +4,172 @@ import {
   UserPlus, Check, User, Star, Crown,
   Loader2, CheckCircle2, AlertCircle, X, Clock
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
-import { PLAN_CONFIG, DURATIONS, calculatePlanPrice } from "../../config/plans";
+import { PLAN_CONFIG, DURATIONS, calculatePlanPrice, calculateTotalTokens } from "../../config/plans";
+import { PLAN_FEATURES_DETAILED } from "../../config/planFeatures";
 
-// --- PlanCard Component ---
-const PlanCard = ({ title, tokens, features, selected, onClick, icon: Icon, price, duration }) => (
-  <div
-    onClick={onClick}
-    className={`relative w-full p-5 rounded-xl border-2 cursor-pointer transition-all duration-300 ${selected
-      ? 'border-purple-500 bg-purple-50 shadow-md'
-      : 'border-gray-300 bg-white hover:bg-gray-50'
+// ===================== DETAILED PLAN FEATURES =====================
+// const PLAN_FEATURES_DETAILED = {
+//   Basic: {
+//     details: [
+//       {
+//         icon: "📊",
+//         title: "Core Trackers",
+//         desc: "Track daily glucose levels, log meals with basic nutrition info, and record exercise sessions."
+//       },
+//       {
+//         icon: "🤖",
+//         title: "Limited AI Features",
+//         desc: "Basic image analysis for food items and simple health queries. Limited to 100k tokens/month."
+//       },
+//       {
+//         icon: "📖",
+//         title: "History & Reports",
+//         desc: "View past logs and generate simple weekly summaries."
+//       }
+//     ]
+//   },
+//   Premium: {
+//     details: [
+//       {
+//         icon: "🤖",
+//         title: "AI Assistant (NutriBot)",
+//         desc: "Full conversational AI for personalized nutrition advice, diet plans, and health queries."
+//       },
+//       {
+//         icon: "🍽️",
+//         title: "Meal Planner",
+//         desc: "Generate weekly customized meal plans based on your goals, preferences & health conditions."
+//       },
+//       {
+//         icon: "⏰",
+//         title: "Smart Reminders",
+//         desc: "Medication, hydration, exercise & meal reminders via WhatsApp & in-app notifications."
+//       },
+//       {
+//         icon: "📸",
+//         title: "Advanced Analysis",
+//         desc: "Unlimited food label decryption, detailed diabetic analysis & image-based calorie estimation."
+//       }
+//     ]
+//   },
+//   Royal: {
+//     details: [
+//       {
+//         icon: "👑",
+//         title: "Full AI Access",
+//         desc: "Unlimited access to AI Coach, advanced image analysis, symptom checker & predictive health insights."
+//       },
+//       {
+//         icon: "⭐",
+//         title: "Priority Support",
+//         desc: "Dedicated chat support with faster response from health experts."
+//       },
+//       {
+//         icon: "🏆",
+//         title: "Challenges & Rewards",
+//         desc: "Participate in health challenges to earn extra tokens & badges."
+//       },
+//       {
+//         icon: "🔧",
+//         title: "All Tools",
+//         desc: "Access to every feature including Label Decrypter, Hydration Tracker, Medication AI, etc."
+//       }
+//     ]
+//   }
+// };
+
+// --- Enhanced PlanCard ---
+const PlanCard = ({ 
+  title, 
+  tokens, 
+  features, 
+  selected, 
+  onClick, 
+  icon: Icon, 
+  price, 
+  duration 
+}) => {
+  const planData = PLAN_FEATURES_DETAILED[title] || { details: [] };
+  const [showDetails, setShowDetails] = useState(false);
+
+  return (
+    <div
+      onClick={onClick}
+      className={`relative w-full p-5 rounded-2xl border-2 cursor-pointer transition-all duration-300 group ${
+        selected
+          ? 'border-purple-600 bg-purple-50 shadow-lg scale-[1.02]'
+          : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow'
       }`}
-  >
-    {selected && (
-      <div className="absolute -top-3 -right-3 w-6 h-6 bg-purple-500 rounded-full flex items-center justify-center border-2 border-white">
-        <Check className="w-4 h-4 text-white" />
-      </div>
-    )}
-
-    <div className="flex items-center mb-3">
-      {Icon && (
-        <div className="bg-purple-100 p-2 rounded-full mr-3">
-          <Icon className="w-5 h-5 text-purple-600" />
+    >
+      {selected && (
+        <div className="absolute -top-3 -right-3 w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center border-2 border-white shadow">
+          <Check className="w-4 h-4 text-white" />
         </div>
       )}
-      <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+
+      <div className="flex items-center mb-4">
+        {Icon && (
+          <div className="bg-purple-100 p-3 rounded-2xl mr-4">
+            <Icon className="w-6 h-6 text-purple-600" />
+          </div>
+        )}
+        <div>
+          <h3 className="text-2xl font-bold text-gray-900">{title}</h3>
+          <p className="text-sm text-purple-600 font-medium">Max {tokens.toLocaleString()} Tokens</p>
+        </div>
+      </div>
+
+      {price > 0 && (
+        <p className="text-2xl font-bold text-green-600 mb-4">
+          ₹{price} for {duration} {duration > 1 ? 'Months' : 'Month'}
+        </p>
+      )}
+
+      {/* Short Features */}
+      <ul className="text-sm text-gray-600 space-y-2 mb-4">
+        {features.map((f, i) => (
+          <li key={i} className="flex items-start gap-2">
+            <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
+            <span>{f}</span>
+          </li>
+        ))}
+      </ul>
+
+      {/* Learn More Button */}
+      <button
+        onClick={(e) => { e.stopPropagation(); setShowDetails(!showDetails); }}
+        className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1 underline-offset-2 hover:underline mb-3"
+      >
+        {showDetails ? 'Hide Details ▲' : 'See Full Features ▼'}
+      </button>
+
+      {/* Detailed Explanation */}
+      <AnimatePresence>
+        {showDetails && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="border-t pt-4 space-y-4 text-sm"
+          >
+            {planData.details.map((detail, idx) => (
+              <div key={idx} className="flex gap-3 bg-white/70 p-3 rounded-xl border border-gray-100">
+                <div className="text-2xl flex-shrink-0 mt-0.5">{detail.icon}</div>
+                <div>
+                  <h4 className="font-semibold text-gray-800">{detail.title}</h4>
+                  <p className="text-gray-600 text-xs leading-relaxed mt-1">{detail.desc}</p>
+                </div>
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
-
-    <p className="text-sm font-medium text-purple-600 mb-3">
-      Max {tokens.toLocaleString()} AI Tokens
-    </p>
-
-    {price > 0 && (
-      <p className="text-xl font-bold text-green-600 mb-4">
-        ₹{price} for {duration} {duration > 1 ? 'Months' : 'Month'}
-      </p>
-    )}
-
-    <ul className="text-xs text-gray-600 space-y-2">
-      {features.map((f, i) => (
-        <li key={i} className="flex items-start space-x-2">
-          <Check className="w-3 h-3 text-green-600 flex-shrink-0 mt-0.5" />
-          <span>{f}</span>
-        </li>
-      ))}
-    </ul>
-  </div>
-);
+  );
+};
 
 const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
   // --- Form States ---
@@ -233,16 +352,16 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setLoading(true);
 
     try {
-      const selectedPlanConfig = PLAN_CONFIG[plan];
-      const amount = calculatePlanPrice(plan, durationMonths);
+      const finalDuration = plan === "Basic" ? 1 : durationMonths;
+      const amount = calculatePlanPrice(plan, finalDuration);
 
-      if (selectedPlanConfig.pricePerMonth > 0) {
+      if (amount > 0) {
         const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
             plan, 
-            durationMonths, 
+            durationMonths: finalDuration, 
             amount 
           })
         });
@@ -260,7 +379,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           amount: orderData.amount,
           currency: orderData.currency,
           name: "Health Mitrai",
-          description: `${plan} Plan - ${durationMonths} Month${durationMonths > 1 ? 's' : ''}`,
+          description: `${plan} Plan - ${finalDuration} Month${finalDuration > 1 ? 's' : ''}`,
           order_id: orderData.orderId,
 
           handler: async function (response) {
@@ -285,7 +404,8 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
               await completeRegistration(
                 response.razorpay_payment_id,
-                response.razorpay_order_id
+                response.razorpay_order_id,
+                finalDuration
               );
             } catch (err) {
               console.error(err);
@@ -294,36 +414,18 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
             }
           },
 
-          modal: {
-            ondismiss: function () {
-              setLoading(false);
-            }
-          },
-
-          prefill: {
-            name,
-            email,
-            contact: phone
-          },
-
-          theme: {
-            color: "#7c3aed"
-          }
+          modal: { ondismiss: () => setLoading(false) },
+          prefill: { name, email, contact: phone },
+          theme: { color: "#7c3aed" }
         };
 
         const rzp = new window.Razorpay(options);
-
-        rzp.on("payment.failed", function (response) {
-          setError(response.error.description || "Payment failed.");
-          setLoading(false);
-        });
-
         rzp.open();
         return;
       }
 
       // Basic Plan - Free
-      await completeRegistration();
+      await completeRegistration(null, null, 1);
       setLoading(false);
 
     } catch (err) {
@@ -333,7 +435,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     }
   };
 
-  const completeRegistration = async (paymentId = null, orderId = null) => {
+  const completeRegistration = async (paymentId = null, orderId = null, finalDuration = 1) => {
     await onRegister(
       email.trim(),
       password,
@@ -341,17 +443,11 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
       phone.trim(),
       city.trim(),
       plan,
-      durationMonths,
+      finalDuration,
       paymentId,
       orderId
     );
   };
-
-  const showLoginLink = error && (
-    error.toLowerCase().includes('exists') ||
-    error.toLowerCase().includes('registered') ||
-    error.toLowerCase().includes('already')
-  );
 
   return (
     <div className="min-h-screen bg-gray-100 text-gray-900 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -371,21 +467,15 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
           </div>
 
           {error && (
-            <div className="bg-red-100/80 border border-red-300 text-red-700 p-3 rounded-lg mb-6 text-sm flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                <span>{error}</span>
-              </div>
-              {showLoginLink && (
-                <button onClick={() => onNavigate('login')} className="text-xs font-bold underline hover:text-red-900">
-                  Login now →
-                </button>
-              )}
+            <div className="bg-red-100/80 border border-red-300 text-red-700 p-3 rounded-lg mb-6 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
 
+            {/* Personal Details */}
             <div className="space-y-4">
               <input 
                 type="text" 
@@ -405,7 +495,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 required 
               />
 
-              {/* PHONE VERIFICATION SECTION */}
+              {/* Phone Verification */}
               <div className="relative">
                 {isVerified ? (
                   <div className="flex items-center gap-2">
@@ -421,19 +511,19 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 ) : isOtpSent ? (
                   <div className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                        placeholder="Enter 4-digit OTP"
-                        className="w-full p-3 rounded-xl bg-white border-2 border-purple-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                        maxLength={4}
-                        autoFocus
+                      <input 
+                        type="text" 
+                        value={otp} 
+                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))} 
+                        placeholder="Enter 4-digit OTP" 
+                        className="w-full p-3 rounded-xl bg-white border-2 border-purple-400 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                        maxLength={4} 
+                        autoFocus 
                       />
-                      <button
-                        type="button"
-                        onClick={handleVerifyOtp}
-                        disabled={otpLoading || otp.length !== 4}
+                      <button 
+                        type="button" 
+                        onClick={handleVerifyOtp} 
+                        disabled={otpLoading || otp.length !== 4} 
                         className="px-5 py-3 bg-purple-600 text-white rounded-xl font-bold hover:bg-purple-700 disabled:opacity-50 shadow-md"
                       >
                         {otpLoading ? <Loader2 className="animate-spin w-5 h-5" /> : 'Verify'}
@@ -445,27 +535,23 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                         <Clock className="w-4 h-4" />
                         <span>OTP expires in <strong>{otpExpiryTime}s</strong></span>
                       </div>
-                      {resendCooldown > 0 && (
-                        <span className="text-orange-600 font-medium">
-                          Resend in {resendCooldown}s
-                        </span>
-                      )}
+                      {resendCooldown > 0 && <span className="text-orange-600 font-medium">Resend in {resendCooldown}s</span>}
                     </div>
                   </div>
                 ) : (
                   <div className="relative">
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="Phone Number (10 digits)"
-                      className="w-full p-3 pr-32 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      maxLength={10}
+                    <input 
+                      type="tel" 
+                      value={phone} 
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} 
+                      placeholder="Phone Number (10 digits)" 
+                      className="w-full p-3 pr-32 rounded-xl bg-gray-50 border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-purple-500" 
+                      maxLength={10} 
                     />
-                    <button
-                      type="button"
-                      onClick={handleSendOtp}
-                      disabled={otpLoading || phone.length !== 10 || resendCooldown > 0}
+                    <button 
+                      type="button" 
+                      onClick={handleSendOtp} 
+                      disabled={otpLoading || phone.length !== 10 || resendCooldown > 0} 
                       className="absolute right-1 top-1 bottom-1 px-4 bg-purple-100 text-purple-700 text-sm font-bold rounded-lg hover:bg-purple-200 disabled:opacity-50 transition-colors"
                     >
                       {otpLoading ? <Loader2 className="animate-spin w-4 h-4" /> : resendCooldown > 0 ? `${resendCooldown}s` : 'Send OTP'}
@@ -488,35 +574,37 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
             <div className="space-y-3 pt-2">
               <label className="block text-sm font-medium text-gray-700 text-left mb-2">Choose your plan & duration:</label>
               
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Duration</label>
-                <select 
-                  value={durationMonths} 
-                  onChange={(e) => setDurationMonths(Number(e.target.value))}
-                  className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500"
-                >
-                  {DURATIONS.map((d) => (
-                    <option key={d.months} value={d.months}>
-                      {d.label} {d.discount > 0 && `(${d.discount * 100}% OFF)`}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {plan !== "Basic" && (
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Duration</label>
+                  <select 
+                    value={durationMonths} 
+                    onChange={(e) => setDurationMonths(Number(e.target.value))} 
+                    className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500"
+                  >
+                    {DURATIONS.map((d) => (
+                      <option key={d.months} value={d.months}>
+                        {d.label} {d.discount > 0 && `(${d.discount * 100}% OFF)`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <PlanCard 
                 title="Basic" 
                 tokens={100000} 
                 features={["Core trackers", "Limited AI features"]} 
                 selected={plan === 'Basic'} 
-                onClick={() => setPlan('Basic')} 
+                onClick={() => { setPlan('Basic'); setDurationMonths(1); }} 
                 icon={User} 
                 price={0} 
-                duration={durationMonths} 
+                duration={1} 
               />
 
               <PlanCard 
                 title="Premium" 
-                tokens={250000} 
+                tokens={calculateTotalTokens('Premium', durationMonths)} 
                 features={["AI Assistant", "Meal Planner", "Reminders"]} 
                 selected={plan === 'Premium'} 
                 onClick={() => setPlan('Premium')} 
@@ -527,7 +615,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
               <PlanCard 
                 title="Royal" 
-                tokens={500000} 
+                tokens={calculateTotalTokens('Royal', durationMonths)} 
                 features={["Full AI access", "Priority Support", "All Tools"]} 
                 selected={plan === 'Royal'} 
                 onClick={() => setPlan('Royal')} 
@@ -537,6 +625,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
               />
             </div>
 
+            {/* Password Fields */}
             <div className="space-y-4">
               <input 
                 type="password" 
@@ -557,9 +646,9 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
             </div>
 
             <div className="space-y-6 pt-2">
-              <button
-                type="submit"
-                disabled={loading || !isVerified}
+              <button 
+                type="submit" 
+                disabled={loading || !isVerified} 
                 className="w-full bg-gradient-to-r from-green-600 to-teal-500 text-white p-3 rounded-xl shadow-lg hover:from-green-700 hover:to-teal-600 font-bold disabled:opacity-50"
               >
                 {loading ? <Loader2 className="animate-spin w-5 h-5 mx-auto" /> : 'Complete Registration'}
@@ -573,7 +662,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
               <button 
                 type="button" 
-                onClick={() => onGoogleLogin(plan, durationMonths)} 
+                onClick={() => onGoogleLogin()} 
                 className="w-full flex items-center justify-center p-3 rounded-xl bg-white text-gray-700 border border-gray-300 shadow-sm hover:bg-gray-50 font-bold"
               >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5 mr-3" />
@@ -584,7 +673,11 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
           <p className="text-sm text-center text-gray-500 mt-8">
             Already have an account?{' '}
-            <button type="button" onClick={() => onNavigate('login')} className="font-medium text-purple-600 hover:text-purple-500 underline">
+            <button 
+              type="button" 
+              onClick={() => onNavigate('login')} 
+              className="font-medium text-purple-600 hover:text-purple-500 underline"
+            >
               Sign in here
             </button>
           </p>

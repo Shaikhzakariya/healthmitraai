@@ -52,19 +52,19 @@ const ProfilePage = ({ showCustomModal }) => {
   const hasTwoPlans = !!nextPlan;
 
   const syncTokenCalculations = useCallback((data) => {
-    const baseMax = data.maxTokens || calculateTotalTokens(data.membershipPlan || 'Basic', 1);
-    const challenges = data.challengesTokenCredits || 0;
-    const used = data.totalTokensUsed || 0;
+  const baseMax = data.maxTokens || calculateTotalTokens(data.membershipPlan || 'Basic', 1);
+  const challenges = data.challengesTokenCredits || 0;
+  const used = data.totalTokensUsed || 0;
 
-    const calculatedTotal = baseMax + challenges;
-    const remaining = Math.max(0, calculatedTotal - used);
+  const calculatedTotal = baseMax + challenges;
+  const remaining = Math.max(0, calculatedTotal - used);
 
-    setMaxTokens(baseMax);
-    setChallengesTokenCredits(challenges);
-    setTotalTokensUsed(used);
-    setTotalTokens(calculatedTotal);
-    setRemainingTokens(remaining);
-  }, []);
+  setMaxTokens(baseMax);
+  setChallengesTokenCredits(challenges);
+  setTotalTokensUsed(used);
+  setTotalTokens(calculatedTotal);
+  setRemainingTokens(data.remainingTokens);
+}, []);
 
   useEffect(() => {
     if (!userId || !db) return;
@@ -141,6 +141,7 @@ const ProfilePage = ({ showCustomModal }) => {
               <p className="font-semibold text-amber-700">Upcoming: {nextPlan}</p>
             </div>
             <p className="text-sm text-amber-600">Starts on {formatDate(planExpiry)}</p>
+            <p className="text-sm text-amber-600">Ends on {formatDate(nextPlanExpiry)}</p>
           </div>
         )}
 
@@ -154,6 +155,9 @@ const ProfilePage = ({ showCustomModal }) => {
 
       {/* Plan Purchase - Mobile First */}
       <div className="bg-white border border-gray-200 rounded-3xl shadow p-6 mb-8">
+        <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+          <CreditCard className="w-6 h-6" />For Next Plan 
+        </h2>
         <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
           <CreditCard className="w-6 h-6" /> Upgrade / Renew
         </h3>
