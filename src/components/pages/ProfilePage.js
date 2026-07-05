@@ -16,6 +16,7 @@ import {
   Mail,
   MapPin,
   Calendar,
+  CalendarCheck,
   Hash,
 } from "lucide-react";
 
@@ -155,12 +156,12 @@ const ProfilePage = ({ showCustomModal }) => {
 
       {/* Plan Purchase - Mobile First */}
       <div className="bg-white border border-gray-200 rounded-3xl shadow p-6 mb-8">
-        <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
-          <CreditCard className="w-6 h-6" />For Next Plan 
-        </h2>
         <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-          <CreditCard className="w-6 h-6" /> Upgrade / Renew
+          <CalendarCheck  className="w-6 h-6" />For Next Plan Which Will Start When Current Expires. 
         </h3>
+        <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+          <CreditCard className="w-6 h-6" /> Upgrade / Renew
+        </h2>
 
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-600 mb-2">Duration</label>

@@ -156,7 +156,7 @@ const PlanCard = ({
   return (
     <div
       onClick={onClick}
-      className={`relative w-full p-5 rounded-2xl border-2 cursor-pointer transition-all duration-300 group ${
+      className={`relative w-full p-3 rounded-2xl border-2 cursor-pointer transition-all duration-300 group ${
         selected
           ? 'border-purple-600 bg-purple-50 shadow-lg scale-[1.02]'
           : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow'
@@ -175,7 +175,7 @@ const PlanCard = ({
           </div>
         )}
         <div>
-          <h3 className="text-2xl font-bold text-gray-900">{title}</h3>
+          <h3 className="text-1xl font-bold text-gray-900">{title}</h3>
           <p className="text-sm text-purple-600 font-medium">Max {tokens.toLocaleString()} Tokens</p>
         </div>
       </div>
@@ -186,14 +186,14 @@ const PlanCard = ({
         </p>
       )}
 
-      <ul className="text-sm text-gray-600 space-y-2 mb-4">
+      {/* <ul className="text-sm text-gray-600 space-y-2 mb-4">
         {features.map((f, i) => (
           <li key={i} className="flex items-start gap-2">
             <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
             <span>{f}</span>
           </li>
         ))}
-      </ul>
+      </ul> */}
 
       <button
         onClick={(e) => { e.stopPropagation(); setShowDetails(!showDetails); }}
@@ -264,6 +264,25 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
   const [otpExpiryTime, setOtpExpiryTime] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [message, setMessage] = useState({ type: "", text: "" });
+
+  // Timers
+  useEffect(() => {
+    if (isOtpSent && otpExpiryTime > 0) {
+      const timer = setTimeout(() => setOtpExpiryTime(otpExpiryTime - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (otpExpiryTime === 0 && isOtpSent) {
+      setMessage({ type: "error", text: "OTP expired. Please resend." });
+      setIsOtpSent(false);
+      setOtp("");
+    }
+  }, [otpExpiryTime, isOtpSent]);
+
+  useEffect(() => {
+    if (resendCooldown > 0) {
+      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [resendCooldown]);
 
   const handleSendOtp = async () => {
     setMessage({ type: "", text: "" });
@@ -457,100 +476,124 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[60] overflow-y-auto">
-      <div className="bg-white p-6 rounded-2xl shadow-2xl w-full max-w-md animate-fadeIn my-auto">
-        <div className="flex justify-center mb-4">
-          <div className="bg-purple-100 p-3 rounded-full">
-            <UserPlus className="w-8 h-8 text-purple-600" />
+    <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl max-h-[95vh] flex flex-col overflow-hidden">
+        
+        {/* Fixed Header */}
+        <div className="px-5 pt-3 pb-3 border-b border-gray-100 text-center">
+          <div className="flex justify-center mb-3">
+            <div className="bg-purple-100 p-3 rounded-2xl">
+              <UserPlus className="w-9 h-9 text-purple-600" />
+            </div>
           </div>
+          <h2 className="text-2xl font-bold">Complete Profile</h2>
+          <p className="text-gray-500 text-sm mt-1">Choose plan & verify details</p>
         </div>
-        <h2 className="text-2xl font-bold text-center text-gray-800 mb-2">Complete Profile</h2>
-        <p className="text-center text-gray-500 mb-6 text-sm">Verify details to continue.</p>
 
-        {message.text && (
-          <div className={`mb-4 p-3 rounded-lg text-xs font-medium flex items-center gap-2 ${message.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}`}>
-            {message.type === 'error' ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-            {message.text}
-          </div>
-        )}
-
-        <div className="space-y-5">
-          {/* Duration - Hidden for Basic */}
-          {plan !== "Basic" && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Duration</label>
-              <select
-                value={durationMonths}
-                onChange={(e) => setDurationMonths(Number(e.target.value))}
-                className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none"
-              >
-                {DURATIONS.map((d) => (
-                  <option key={d.months} value={d.months}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+        <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scroll">
+          {message.text && (
+            <div className={`p-4 rounded-2xl text-sm flex gap-3 ${
+              message.type === 'error' ? 'bg-red-50 text-red-700 border border-red-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+            }`}>
+              {message.type === 'error' ? <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" /> : <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" />}
+              {message.text}
             </div>
           )}
 
-          {/* Plan Selection */}
+          {/* Compact 3-Column Plan Selector */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Select Plan</label>
-            <div className="grid grid-cols-1 gap-3 max-h-64 overflow-y-auto pr-1">
+            <div className="flex justify-between items-center mb-3">
+              <label className="font-semibold text-gray-800">Choose Your Plan</label>
+              {plan !== "Basic" && (
+                <select
+                  value={durationMonths}
+                  onChange={(e) => setDurationMonths(Number(e.target.value))}
+                  className="text-sm bg-white border border-gray-300 rounded-lg px-3 py-1.5"
+                >
+                  {DURATIONS.map(d => (
+                    <option key={d.months} value={d.months}>{d.label}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
               {Object.keys(PLAN_CONFIG).map((planName) => {
+                const isSelected = plan === planName;
                 const price = calculatePlanPrice(planName, planName === "Basic" ? 1 : durationMonths);
                 const tokens = calculateTotalTokens(planName, planName === "Basic" ? 1 : durationMonths);
+
                 return (
-                  <PlanCard
+                  <div
                     key={planName}
-                    title={planName}
-                    tokens={tokens}
-                    features={
-                      planName === "Basic"
-                        ? ["Core trackers", "Limited AI"]
-                        : planName === "Premium"
-                          ? ["AI Assistant", "Meal Planner", "Reminders"]
-                          : ["Full AI access", "Priority Support", "All Tools"]
-                    }
-                    selected={plan === planName}
                     onClick={() => {
                       setPlan(planName);
                       if (planName === "Basic") setDurationMonths(1);
                     }}
-                    icon={planName === "Basic" ? User : planName === "Premium" ? Star : Crown}
-                    price={price}
-                  />
+                    className={`p-1 rounded-2xl border-2 text-center transition-all active:scale-95 cursor-pointer ${
+                      isSelected ? 'border-purple-600 bg-purple-50 shadow-sm' : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="flex justify-center mb-1.5">
+                      {planName === "Basic" && <User className="w-6 h-6 text-gray-600" />}
+                      {planName === "Premium" && <Star className="w-6 h-6 text-amber-500" />}
+                      {planName === "Royal" && <Crown className="w-6 h-6 text-purple-600" />}
+                    </div>
+                    <p className="font-bold text-sm">{planName}</p>
+                    <p className="text-xs text-green-600 font-medium">₹{price}</p>
+                  </div>
                 );
               })}
             </div>
           </div>
 
+          {/* Full Beautiful PlanCard for Selected Plan */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
+            <label className="block text-sm font-medium text-gray-700 mb-3">Selected Plan Details</label>
+            <PlanCard
+              title={plan}
+              tokens={calculateTotalTokens(plan, plan === "Basic" ? 1 : durationMonths)}
+              features={
+                plan === "Basic"
+                  ? ["Core trackers", "Limited AI"]
+                  : plan === "Premium"
+                    ? ["AI Assistant", "Meal Planner", "Reminders"]
+                    : ["Full AI access", "Priority Support", "All Tools"]
+              }
+              selected={true}
+              onClick={() => {}} // Not clickable here
+              icon={plan === "Basic" ? User : plan === "Premium" ? Star : Crown}
+              price={calculatePlanPrice(plan, plan === "Basic" ? 1 : durationMonths)}
+            />
+          </div>
+
+          {/* City */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">City</label>
             <input
               value={city}
               onChange={e => setCity(e.target.value)}
               placeholder="Enter your city"
-              className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+              className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
             />
           </div>
 
+          {/* Phone */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
             <div className="flex gap-2">
               <input
                 value={phone}
                 onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="10-digit number"
-                className="w-full p-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                placeholder="10 digit number"
+                className="flex-1 px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 disabled:bg-gray-100"
                 disabled={isOtpSent || isVerified}
               />
               {!isOtpSent && !isVerified && (
                 <button
-                  type="button"
                   onClick={handleSendOtp}
                   disabled={loading || phone.length !== 10}
-                  className="bg-purple-600 hover:bg-purple-700 text-white px-5 rounded-xl font-medium disabled:opacity-50 transition-colors whitespace-nowrap"
+                  className="px-7 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl text-1xl font-medium disabled:opacity-60 transition-colors"
                 >
                   {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send OTP"}
                 </button>
@@ -558,50 +601,46 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
             </div>
           </div>
 
+          {/* OTP Section */}
           {isOtpSent && !isVerified && (
-            <div className="animate-fadeIn space-y-3">
-              <label className="block text-sm font-medium text-gray-700">Enter OTP</label>
+            <div className="bg-purple-50 border border-purple-100 rounded-3xl p-5 space-y-4">
+              <p className="font-medium text-center text-purple-900">Enter OTP sent on WhatsApp</p>
               <input
                 value={otp}
                 onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Enter 4-digit OTP"
-                className="w-full p-3 rounded-xl border border-purple-300 focus:ring-2 focus:ring-purple-500 outline-none"
+                placeholder="••••"
                 maxLength={4}
+                className="w-full py-6 text-4xl tracking-[12px] text-center font-mono rounded-2xl border-2 border-purple-300 focus:border-purple-600"
               />
-              <div className="flex justify-between items-center text-xs">
-                <div className="flex items-center gap-1 text-gray-600">
-                  <Clock className="w-3 h-3" />
-                  <span>Expires in <strong>{otpExpiryTime}s</strong></span>
-                </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-600">Expires in <strong>{otpExpiryTime}s</strong></span>
                 <button
-                  type="button"
                   onClick={handleSendOtp}
                   disabled={resendCooldown > 0 || loading}
-                  className={`font-medium ${resendCooldown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-purple-600 hover:underline'}`}
+                  className="text-purple-600 disabled:text-gray-400 font-medium"
                 >
-                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend OTP"}
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend"}
                 </button>
               </div>
               <button
                 onClick={handleVerifyOtp}
                 disabled={loading || otp.length !== 4}
-                className="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl font-bold"
+                className="w-full py-3.5 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-semibold disabled:opacity-60"
               >
-                Verify OTP
+                {loading ? <Loader2 className="animate-spin mx-auto w-6 h-6" /> : "Verify OTP"}
               </button>
             </div>
           )}
+        </div>
 
+        {/* Sticky Footer Button */}
+        <div className="p-5 border-t bg-white rounded-b-3xl">
           <button
             onClick={handleCompleteProfile}
             disabled={loading || !isVerified || !city.trim()}
-            className="w-full mt-6 bg-gradient-to-r from-green-600 to-teal-500 text-white py-3.5 rounded-xl font-bold shadow-lg hover:from-green-700 hover:to-teal-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2 text-lg"
+            className="w-full py-4 bg-gradient-to-r from-green-600 to-teal-500 hover:from-green-700 hover:to-teal-600 text-white rounded-2xl font-bold text-lg active:scale-[0.985] disabled:opacity-60 transition-all flex items-center justify-center"
           >
-            {loading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              `Complete ${plan} Profile`
-            )}
+            {loading ? <Loader2 className="animate-spin w-6 h-6" /> : `Complete ${plan} Profile`}
           </button>
         </div>
       </div>
