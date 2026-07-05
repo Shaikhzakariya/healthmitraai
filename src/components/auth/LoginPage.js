@@ -107,7 +107,7 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
 
   return (
     <div className="p-8 text-center min-h-[500px] flex flex-col justify-center items-center">
-      <LogIn className="w-20 h-20 text-purple-400 mb-6" />
+      <LogIn className="w-20 h-20 text-purple-400" />
       <h2 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500 tracking-wide mb-4">
         Login
       </h2>
@@ -151,7 +151,7 @@ const LoginPage = ({ onNavigate, onLogin, onGoogleLogin, onResendVerification })
       )}
 
       {/* Login Form */}
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 mt-2">
         <input
           type="email"
           value={email}

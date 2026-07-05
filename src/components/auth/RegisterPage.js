@@ -1,5 +1,4 @@
 // components/auth/RegisterPage.jsx
-// components/auth/RegisterPage.jsx
 import React, { useState, useEffect } from 'react';
 import {
   UserPlus, Check, User, Star, Crown,
@@ -10,15 +9,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { PLAN_CONFIG, DURATIONS, calculatePlanPrice, calculateTotalTokens } from "../../config/plans";
 import { PLAN_FEATURES_DETAILED } from "../../config/planFeatures";
 
-const PlanCard = ({ 
-  title, 
-  tokens, 
-  features, 
-  selected, 
-  onClick, 
-  icon: Icon, 
-  price, 
-  duration 
+const PlanCard = ({
+  title,
+  tokens,
+  features,
+  selected,
+  onClick,
+  icon: Icon,
+  price,
+  duration
 }) => {
   const planData = PLAN_FEATURES_DETAILED[title] || { details: [] };
   const [showDetails, setShowDetails] = useState(false);
@@ -26,11 +25,10 @@ const PlanCard = ({
   return (
     <div
       onClick={onClick}
-      className={`relative w-full p-5 rounded-3xl border-2 cursor-pointer transition-all duration-300 active:scale-[0.985] group ${
-        selected
-          ? 'border-purple-600 bg-purple-50 shadow-xl scale-[1.01]'
-          : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow-md'
-      }`}
+      className={`relative w-full p-5 rounded-3xl border-2 cursor-pointer transition-all duration-300 active:scale-[0.985] group ${selected
+        ? 'border-purple-600 bg-purple-50 shadow-xl scale-[1.01]'
+        : 'border-gray-200 bg-white hover:border-purple-300 hover:shadow-md'
+        }`}
     >
       {selected && (
         <div className="absolute -top-3 -right-3 w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center border-2 border-white shadow-md z-10">
@@ -52,18 +50,18 @@ const PlanCard = ({
 
       {price > 0 && (
         <p className="text-xl font-bold text-green-600 mb-4">
-          ₹{price} for {duration} {duration > 1 ? 'Months' : 'Month'}
+          ₹{price} / {duration} {duration > 1 ? 'Months' : 'Month'}
         </p>
       )}
 
-      {/* <ul className="text-sm text-gray-600 space-y-2 mb-5">
+      <ul className="text-sm text-gray-600 space-y-2.5 mb-5">
         {features.map((f, i) => (
           <li key={i} className="flex items-start gap-2">
             <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
             <span>{f}</span>
           </li>
         ))}
-      </ul> */}
+      </ul>
 
       <button
         onClick={(e) => { e.stopPropagation(); setShowDetails(!showDetails); }}
@@ -281,10 +279,10 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
         const orderRes = await fetch('/.netlify/functions/createRazorpayOrder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            plan, 
-            durationMonths: finalDuration, 
-            amount 
+          body: JSON.stringify({
+            plan,
+            durationMonths: finalDuration,
+            amount
           })
         });
 
@@ -346,7 +344,6 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
         return;
       }
 
-      // Basic Plan - Free
       await completeRegistration(null, null, 1);
       setLoading(false);
 
@@ -371,23 +368,23 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     );
   };
 
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 text-gray-900 flex flex-col py-8 px-4 sm:px-6 overflow-x-hidden">
-      <div className="flex justify-center mb-6">
-        <div className="bg-white p-3 rounded-3xl shadow-sm">
-          <UserPlus className="w-10 h-10 text-green-600" />
-        </div>
-      </div>
-
       <div className="w-full max-w-lg mx-auto">
         <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
           <div className="px-5 pt-8 pb-10 sm:px-8">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-violet-600 to-pink-600 tracking-tighter">
-                Create Account
-              </h2>
-              <p className="text-gray-500 mt-2 text-base">Join Health Mitrai and transform your wellness journey</p>
+
+            {/* Header - Icon + Title Side by Side */}
+            <div className="flex items-center gap-4 mb-8">
+              <div className="bg-white p-3 rounded-3xl shadow-sm flex-shrink-0">
+                <UserPlus className="w-10 h-10 text-green-600" />
+              </div>
+              <div>
+                <h2 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-violet-600 to-pink-600 tracking-tighter">
+                  Create Account
+                </h2>
+                <p className="text-gray-500 mt-1 text-base">Join Health Mitrai and transform your wellness journey</p>
+              </div>
             </div>
 
             {error && (
@@ -400,27 +397,167 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
             <form onSubmit={handleSubmit} className="space-y-7">
               {/* Personal Details */}
               <div className="space-y-4">
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" 
-                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base" required />
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base"
+                  required
+                />
 
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address" 
-                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base" required />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email Address"
+                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base"
+                  required
+                />
 
-                {/* Phone Verification (unchanged - already optimized) */}
-                <div className="relative"> {/* ... your existing phone verification code ... */} </div>
+                {/* Phone Verification - Fully Restored */}
+                <div className="relative">
+                  {isVerified ? (
+                    <div className="flex items-center gap-3">
+                      <div className="relative flex-1">
+                        <input
+                          type="tel"
+                          value={phone}
+                          disabled
+                          className="w-full px-5 py-4 pl-12 rounded-2xl bg-green-50 border-2 border-green-400 text-green-800 font-semibold text-base"
+                        />
+                        <CheckCircle2 className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-green-600" />
+                        <span className="absolute right-5 top-1/2 -translate-y-1/2 text-xs font-bold text-green-600 tracking-widest">VERIFIED</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResetPhone}
+                        className="p-4 bg-gray-100 hover:bg-gray-200 active:bg-gray-300 rounded-2xl text-gray-600 transition-colors"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                  ) : isOtpSent ? (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 w-full">
+                        <input
+                          type="text"
+                          value={otp}
+                          onChange={(e) =>
+                            setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))
+                          }
+                          placeholder="Enter OTP"
+                          maxLength={4}
+                          autoFocus
+                          className="
+      flex-1
+      min-w-0
+      px-4
+      py-4
+      text-center
+      text-1xl
+      tracking-[4px]
+      sm:tracking-[8px]
+      font-mono
+      rounded-2xl
+      border-2
+      border-purple-400
+      focus:border-purple-500
+      focus:ring-2
+      focus:ring-purple-200
+    "
+                        />
 
-                <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" 
-                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base" required />
+                        <button
+                          type="button"
+                          onClick={handleVerifyOtp}
+                          disabled={otpLoading || otp.length !== 4}
+                          className=" flex-shrink-0
+      px-4
+      sm:px-6
+      py-4
+      min-w-[84px]
+      sm:min-w-[110px]
+      bg-purple-600
+      hover:bg-purple-700
+      active:bg-purple-800
+      text-white
+      rounded-2xl
+      font-semibold
+      text-sm
+      disabled:opacity-60
+      transition-all
+      flex
+      items-center
+      justify-center
+    "
+                        >
+                          {otpLoading ? (
+                            <Loader2 className="animate-spin w-5 h-5" />
+                          ) : (
+                            "Verify"
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between text-sm px-1">
+                        <div className="flex items-center gap-2 text-gray-600">
+                          <Clock className="w-4 h-4" />
+                          <span>Expires in <strong className="font-mono">{otpExpiryTime}</strong>s</span>
+                        </div>
+                        {resendCooldown > 0 ? (
+                          <span className="text-orange-600 font-medium">Resend in {resendCooldown}s</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleSendOtp}
+                            className="text-purple-600 hover:text-purple-700 font-medium underline-offset-4 hover:underline"
+                          >
+                            Resend OTP
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                        placeholder="10-digit Phone Number"
+                        className="w-full px-5 py-4 pr-36 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base transition-all"
+                        maxLength={10}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSendOtp}
+                        disabled={otpLoading || phone.length !== 10 || resendCooldown > 0}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 px-6 py-3 bg-purple-100 hover:bg-purple-200 active:bg-purple-300 text-purple-700 text-sm font-bold rounded-xl disabled:opacity-60 transition-all"
+                      >
+                        {otpLoading ? <Loader2 className="animate-spin w-5 h-5" /> : resendCooldown > 0 ? `${resendCooldown}s` : 'Send OTP'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base"
+                  required
+                />
               </div>
 
-              {/* Plan Selection - Compact + Rich */}
+              {/* Plan Selection */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-3">Choose Plan & Duration</label>
-                
+
                 {plan !== "Basic" && (
                   <div className="mb-5">
                     <label className="block text-xs uppercase tracking-widest text-gray-500 mb-2">Duration</label>
-                    <select value={durationMonths} onChange={(e) => setDurationMonths(Number(e.target.value))} 
+                    <select value={durationMonths} onChange={(e) => setDurationMonths(Number(e.target.value))}
                       className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-400 bg-white text-base">
                       {DURATIONS.map((d) => (
                         <option key={d.months} value={d.months}>{d.label} {d.discount > 0 && `• ${d.discount * 100}% OFF`}</option>
@@ -438,9 +575,8 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                       <div
                         key={planName}
                         onClick={() => { setPlan(planName); if (planName === "Basic") setDurationMonths(1); }}
-                        className={`p-4 rounded-2xl border-2 text-center cursor-pointer transition-all active:scale-95 ${
-                          isSelected ? 'border-purple-600 bg-purple-50' : 'border-gray-200 hover:border-purple-300'
-                        }`}
+                        className={`p-4 rounded-2xl border-2 text-center cursor-pointer transition-all active:scale-95 ${isSelected ? 'border-purple-600 bg-purple-50' : 'border-gray-200 hover:border-purple-300'
+                          }`}
                       >
                         <div className="flex justify-center mb-2">
                           {planName === "Basic" && <User className="w-6 h-6" />}
@@ -455,16 +591,16 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                 </div>
 
                 {/* Full Rich PlanCard for Selected Plan */}
-                <PlanCard 
-                  title={plan} 
-                  tokens={calculateTotalTokens(plan, plan === "Basic" ? 1 : durationMonths)} 
+                <PlanCard
+                  title={plan}
+                  tokens={calculateTotalTokens(plan, plan === "Basic" ? 1 : durationMonths)}
                   features={
                     plan === "Basic" ? ["Core trackers", "Limited AI features"] :
-                    plan === "Premium" ? ["AI Assistant", "Meal Planner", "Smart Reminders"] :
-                    ["Full AI Access", "Priority Support", "All Tools"]
+                      plan === "Premium" ? ["AI Assistant", "Meal Planner", "Smart Reminders"] :
+                        ["Full AI Access", "Priority Support", "All Tools"]
                   }
                   selected={true}
-                  onClick={() => {}}
+                  onClick={() => { }}
                   icon={plan === "Basic" ? User : plan === "Premium" ? Star : Crown}
                   price={calculatePlanPrice(plan, plan === "Basic" ? 1 : durationMonths)}
                   duration={plan === "Basic" ? 1 : durationMonths}
@@ -473,15 +609,15 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
 
               {/* Password Fields */}
               <div className="space-y-4">
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create Password (min 6 chars)" 
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create Password (min 6 chars)"
                   className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base" required />
-                <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Password" 
+                <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm Password"
                   className="w-full px-5 py-4 rounded-2xl bg-gray-50 border border-gray-200 focus:border-purple-400 focus:ring-2 focus:ring-purple-200 text-base" required />
               </div>
 
               {/* Submit */}
               <div className="space-y-6 pt-2">
-                <button type="submit" disabled={loading || !isVerified} 
+                <button type="submit" disabled={loading || !isVerified}
                   className="w-full py-4 bg-gradient-to-r from-green-600 via-emerald-600 to-teal-500 text-white rounded-2xl font-bold text-lg shadow-lg active:scale-[0.985] disabled:opacity-60 flex items-center justify-center">
                   {loading ? <Loader2 className="animate-spin w-6 h-6" /> : 'Create My Account'}
                 </button>
@@ -492,7 +628,7 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
                   <div className="flex-1 h-px bg-gray-200"></div>
                 </div>
 
-                <button type="button" onClick={onGoogleLogin} 
+                <button type="button" onClick={onGoogleLogin}
                   className="w-full flex items-center justify-center gap-3 py-4 bg-white border border-gray-300 rounded-2xl hover:bg-gray-50 active:bg-gray-100 font-semibold">
                   <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-5 h-5" />
                   Continue with Google

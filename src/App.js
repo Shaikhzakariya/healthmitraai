@@ -475,19 +475,21 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
     }
   };
 
- return (
+return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
       <div className="bg-white w-full max-w-[380px] rounded-3xl shadow-2xl max-h-[95vh] flex flex-col overflow-hidden">
         
-        {/* Fixed Header */}
-        <div className="px-5 pt-6 pb-4 border-b border-gray-100 text-center">
-          <div className="flex justify-center mb-3">
-            <div className="bg-purple-100 p-3 rounded-2xl">
-              <UserPlus className="w-9 h-9 text-purple-600" />
+        {/* Fixed Header - Icon + Title Side by Side */}
+        <div className="px-5 pt-6 pb-4 border-b border-gray-100">
+          <div className="flex items-center gap-4">
+            <div className="bg-purple-100 p-3 rounded-2xl flex-shrink-0">
+              <UserPlus className="w-7 h-7 text-purple-600" />
+            </div>
+            <div>
+              <p className="text-1xl font-bold">Complete Profile</p>
+              <p className="text-gray-500 text-sm mt-0.5">Choose plan & verify details</p>
             </div>
           </div>
-          <h2 className="text-2xl font-bold">Complete Profile</h2>
-          <p className="text-gray-500 text-sm mt-1">Choose plan & verify details</p>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-6 custom-scroll">
@@ -570,11 +572,11 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
               value={city}
               onChange={e => setCity(e.target.value)}
               placeholder="Enter your city"
-              className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 text-base"
+              className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
             />
           </div>
 
-          {/* Phone Number - Fixed Overflow */}
+          {/* Phone Number */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
             <div className="flex gap-2">
@@ -582,14 +584,14 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
                 value={phone}
                 onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="10 digit number"
-                className="flex-1 px-4 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 disabled:bg-gray-100 text-base"
+                className="flex-1 min-w-0 px-4 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 disabled:bg-gray-100 text-base"
                 disabled={isOtpSent || isVerified}
               />
               {!isOtpSent && !isVerified && (
                 <button
                   onClick={handleSendOtp}
                   disabled={loading || phone.length !== 10}
-                  className="px-5 py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-medium disabled:opacity-60 transition-colors whitespace-nowrap text-sm"
+                  className="px-5 py-4 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white rounded-2xl font-medium disabled:opacity-60 transition-colors whitespace-nowrap text-sm flex-shrink-0"
                 >
                   {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send OTP"}
                 </button>
