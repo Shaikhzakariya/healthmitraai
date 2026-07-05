@@ -475,12 +475,12 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
     }
   };
 
-  return (
+ return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl max-h-[95vh] flex flex-col overflow-hidden">
+      <div className="bg-white w-full max-w-[380px] rounded-3xl shadow-2xl max-h-[95vh] flex flex-col overflow-hidden">
         
         {/* Fixed Header */}
-        <div className="px-5 pt-3 pb-3 border-b border-gray-100 text-center">
+        <div className="px-5 pt-6 pb-4 border-b border-gray-100 text-center">
           <div className="flex justify-center mb-3">
             <div className="bg-purple-100 p-3 rounded-2xl">
               <UserPlus className="w-9 h-9 text-purple-600" />
@@ -490,7 +490,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
           <p className="text-gray-500 text-sm mt-1">Choose plan & verify details</p>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scroll">
+        <div className="flex-1 overflow-y-auto p-4 space-y-6 custom-scroll">
           {message.text && (
             <div className={`p-4 rounded-2xl text-sm flex gap-3 ${
               message.type === 'error' ? 'bg-red-50 text-red-700 border border-red-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
@@ -500,7 +500,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
             </div>
           )}
 
-          {/* Compact 3-Column Plan Selector */}
+          {/* Compact Plan Selector */}
           <div>
             <div className="flex justify-between items-center mb-3">
               <label className="font-semibold text-gray-800">Choose Your Plan</label>
@@ -517,12 +517,10 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               {Object.keys(PLAN_CONFIG).map((planName) => {
                 const isSelected = plan === planName;
                 const price = calculatePlanPrice(planName, planName === "Basic" ? 1 : durationMonths);
-                const tokens = calculateTotalTokens(planName, planName === "Basic" ? 1 : durationMonths);
-
                 return (
                   <div
                     key={planName}
@@ -530,7 +528,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
                       setPlan(planName);
                       if (planName === "Basic") setDurationMonths(1);
                     }}
-                    className={`p-1 rounded-2xl border-2 text-center transition-all active:scale-95 cursor-pointer ${
+                    className={`p-3 rounded-2xl border-2 text-center transition-all active:scale-95 cursor-pointer ${
                       isSelected ? 'border-purple-600 bg-purple-50 shadow-sm' : 'border-gray-200 hover:border-gray-300'
                     }`}
                   >
@@ -547,21 +545,19 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
             </div>
           </div>
 
-          {/* Full Beautiful PlanCard for Selected Plan */}
+          {/* Selected Plan Details */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-3">Selected Plan Details</label>
             <PlanCard
               title={plan}
               tokens={calculateTotalTokens(plan, plan === "Basic" ? 1 : durationMonths)}
               features={
-                plan === "Basic"
-                  ? ["Core trackers", "Limited AI"]
-                  : plan === "Premium"
-                    ? ["AI Assistant", "Meal Planner", "Reminders"]
-                    : ["Full AI access", "Priority Support", "All Tools"]
+                plan === "Basic" ? ["Core trackers", "Limited AI"] :
+                plan === "Premium" ? ["AI Assistant", "Meal Planner", "Reminders"] :
+                ["Full AI access", "Priority Support", "All Tools"]
               }
               selected={true}
-              onClick={() => {}} // Not clickable here
+              onClick={() => {}}
               icon={plan === "Basic" ? User : plan === "Premium" ? Star : Crown}
               price={calculatePlanPrice(plan, plan === "Basic" ? 1 : durationMonths)}
             />
@@ -574,11 +570,11 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
               value={city}
               onChange={e => setCity(e.target.value)}
               placeholder="Enter your city"
-              className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100"
+              className="w-full px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 text-base"
             />
           </div>
 
-          {/* Phone */}
+          {/* Phone Number - Fixed Overflow */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
             <div className="flex gap-2">
@@ -586,14 +582,14 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
                 value={phone}
                 onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="10 digit number"
-                className="flex-1 px-5 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 disabled:bg-gray-100"
+                className="flex-1 px-4 py-4 rounded-2xl border border-gray-200 focus:border-purple-500 focus:ring-2 focus:ring-purple-100 disabled:bg-gray-100 text-base"
                 disabled={isOtpSent || isVerified}
               />
               {!isOtpSent && !isVerified && (
                 <button
                   onClick={handleSendOtp}
                   disabled={loading || phone.length !== 10}
-                  className="px-7 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl text-1xl font-medium disabled:opacity-60 transition-colors"
+                  className="px-5 py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl font-medium disabled:opacity-60 transition-colors whitespace-nowrap text-sm"
                 >
                   {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send OTP"}
                 </button>
@@ -633,7 +629,7 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
           )}
         </div>
 
-        {/* Sticky Footer Button */}
+        {/* Sticky Footer */}
         <div className="p-5 border-t bg-white rounded-b-3xl">
           <button
             onClick={handleCompleteProfile}
@@ -647,7 +643,6 @@ const CompleteProfileModal = ({ user, db, onComplete }) => {
     </div>
   );
 };
-
 // ===================== MAIN APP =====================
 const App = () => {
   const [userId, setUserId] = useState(null);
