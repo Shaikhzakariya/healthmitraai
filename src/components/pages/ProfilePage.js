@@ -156,10 +156,13 @@ const ProfilePage = ({ showCustomModal }) => {
 
       {/* Plan Purchase - Mobile First */}
       <div className="bg-white border border-gray-200 rounded-3xl shadow p-6 mb-8">
-        <h3 className="text-xl font-semibold mb-6 flex items-center gap-2">
-          <CalendarCheck  className="w-6 h-6" />For Next Plan Which Will Start When Current Expires. 
+        <h3 className="text-1xl font-semibold mb-4 flex items-center gap-2">
+          <CalendarCheck  className="w-6 h-6" />For Next Plan 
+        </h3><hr/>
+        <h3 className="text-1xl font-semibold mb-6 text-blue-800 mt-3 flex items-center gap-2">
+          Will Start When Current Expires. 
         </h3>
-        <h2 className="text-xl font-semibold mb-6 flex items-center gap-2">
+        <h2 className="text-1xl font-semibold mb-6 text-purple-800 flex items-center gap-2">
           <CreditCard className="w-6 h-6" /> Upgrade / Renew
         </h2>
 
@@ -274,7 +277,7 @@ const ProfilePage = ({ showCustomModal }) => {
           <p className="text-3xl font-bold text-blue-600 mb-1">
             {totalTokensUsed.toLocaleString()} / {totalTokens.toLocaleString()}
           </p>
-          <p className="text-emerald-600 text-3xl font-semibold mt-2">
+          <p className="text-emerald-600 text-2xl font-semibold mt-2">
             Remaining: {remainingTokens.toLocaleString()}
           </p>
         </div>

@@ -1,0 +1,197 @@
+{
+  "name": "root",
+  "type": "directory",
+  "children": [
+    { "name": ".netlify", "type": "directory" },
+    { "name": "build", "type": "directory" },
+    {
+      "name": "netlify",
+      "type": "directory",
+      "children": [
+        {
+          "name": "functions",
+          "type": "directory",
+          "children": [
+            { "name": "checkUserExists.js", "type": "file" },
+            { "name": "createRazorpayOrder.js", "type": "file" },
+            { "name": "generateAuthToken.js", "type": "file" },
+            { "name": "generateContent.js", "type": "file" },
+            { "name": "getToken.js", "type": "file" },
+            { "name": "sendWhatsappOtp.js", "type": "file" },
+            { "name": "verifyRazorpayPayment.js", "type": "file" },
+            { "name": "verifyWhatsappOtp.js", "type": "file" }
+          ]
+        }
+      ]
+    },
+    { "name": "node_modules", "type": "directory" },
+    {
+      "name": "public",
+      "type": "directory",
+      "children": [{ "name": "index.html", "type": "file" }]
+    },
+    {
+      "name": "src",
+      "type": "directory",
+      "children": [
+        {
+          "name": "components",
+          "type": "directory",
+          "children": [
+            {
+              "name": "auth",
+              "type": "directory",
+              "children": [
+                { "name": "log1.js", "type": "file" },
+                { "name": "LoginPage.js", "type": "file" },
+                { "name": "reg1.js", "type": "file" },
+                { "name": "RegisterPage.js", "type": "file" },
+                { "name": "RegisterPhoneVerifi.js", "type": "file" },
+                { "name": "RenFine.js", "type": "file" }
+              ]
+            },
+            {
+              "name": "chat",
+              "type": "directory",
+              "children": [
+                {
+                  "name": "features",
+                  "type": "directory",
+                  "children": [
+                    { "name": "CityFoodSuggesti.js", "type": "file" },
+                    { "name": "cult2.js", "type": "file" },
+                    { "name": "CulturalFoodExpl.js", "type": "file" },
+                    { "name": "FoodLookupPage.js", "type": "file" },
+                    { "name": "FridgeForager.js", "type": "file" },
+                    { "name": "LabelDecrypter.js", "type": "file" },
+                    { "name": "MenuDecoder.js", "type": "file" },
+                    { "name": "MythBuster.js", "type": "file" },
+                    { "name": "SmartGroceryList.js", "type": "file" },
+                    { "name": "SymptomRecom.js", "type": "file" },
+                    { "name": "WeatherFoodSug.js", "type": "file" }
+                  ]
+                },
+                { "name": "AnalyzingLoader.js", "type": "file" },
+                { "name": "ChatPage.js", "type": "file" },
+                { "name": "NutriBotApp.js", "type": "file" },
+                { "name": "NutrientFacts.js", "type": "file" }
+              ]
+            },
+            {
+              "name": "common",
+              "type": "directory",
+              "children": [
+                { "name": "ActivityItem.js", "type": "file" },
+                { "name": "ConfirmationModal.js", "type": "file" },
+                { "name": "CustomModal.js", "type": "file" },
+                { "name": "ExerciseModal.js", "type": "file" },
+                { "name": "ExerciseTracker.js", "type": "file" },
+                { "name": "FoodModal.js", "type": "file" },
+                { "name": "FoodTracker.js", "type": "file" },
+                { "name": "GlucoseTracker.js", "type": "file" },
+                { "name": "GoalsPage.js", "type": "file" },
+                { "name": "HistoryPage.js", "type": "file" },
+                { "name": "HydrationTracker.js", "type": "file" },
+                { "name": "ImageAnalysis.js", "type": "file" },
+                { "name": "ImageAnalysisHisto.js", "type": "file" },
+                { "name": "imd.js", "type": "file" },
+                { "name": "myimageanalysis.js", "type": "file" },
+                { "name": "NavItem.js", "type": "file" },
+                { "name": "newGoalsPage.js", "type": "file" },
+                { "name": "NewPredictGlucose.js", "type": "file" },
+                { "name": "ProfileModal.js", "type": "file" },
+                { "name": "SymptomTracker.js", "type": "file" },
+                { "name": "StatCard.js", "type": "file" }
+              ]
+            },
+            {
+              "name": "pages",
+              "type": "directory",
+              "children": [
+                {
+                  "name": "MedicationTracker",
+                  "type": "directory",
+                  "children": [
+                    { "name": "MedicationModal.js", "type": "file" },
+                    { "name": "MedicationTracker.js", "type": "file" }
+                  ]
+                },
+                { "name": "AI_CoachPage.js", "type": "file" },
+                { "name": "BadgesPage.js", "type": "file" },
+                { "name": "ChallengesPage.js", "type": "file" },
+                { "name": "ContactFeedbackPage.js", "type": "file" },
+                { "name": "Dashboard.js", "type": "file" },
+                { "name": "DashboardNew.txt", "type": "file" },
+                { "name": "DiabeticAnalysis.js", "type": "file" },
+                { "name": "FeaturesPage.js", "type": "file" },
+                { "name": "HomePage.js", "type": "file" },
+                { "name": "MealPlannerPage.js", "type": "file" },
+                { "name": "OldProfilePage.js", "type": "file" },
+                { "name": "ProfilePage.js", "type": "file" },
+                { "name": "ReportsPage.js", "type": "file" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "config",
+          "type": "directory",
+          "children": [
+            { "name": "planFeatures.js", "type": "file" },
+            { "name": "plans.js", "type": "file" }
+          ]
+        },
+        {
+          "name": "constants",
+          "type": "directory",
+          "children": [{ "name": "suggestions.js", "type": "file" }]
+        },
+        {
+          "name": "contexts",
+          "type": "directory",
+          "children": [{ "name": "AppContext.js", "type": "file" }]
+        },
+        {
+          "name": "firebase",
+          "type": "directory",
+          "children": [{ "name": "config.js", "type": "file" }]
+        },
+        {
+          "name": "styles",
+          "type": "directory",
+          "children": [{ "name": "index.css", "type": "file" }]
+        },
+        {
+          "name": "utils",
+          "type": "directory",
+          "children": [
+            { "name": "apiUtils.js", "type": "file" },
+            { "name": "audioUtils.js", "type": "file" },
+            { "name": "messageRenderer.js", "type": "file" }
+          ]
+        },
+        { "name": "App_sam.tsx", "type": "file" },
+        { "name": "App.css", "type": "file" },
+        { "name": "App.js", "type": "file" },
+        { "name": "index.css", "type": "file" },
+        { "name": "index.js", "type": "file" },
+        { "name": "main.jsx", "type": "file" }
+      ]
+    },
+    { "name": ".env", "type": "file" },
+    { "name": ".gitignore", "type": "file" },
+    { "name": "index.html", "type": "file" },
+    { "name": "messageCentral.txt", "type": "file" },
+    { "name": "netlify.toml", "type": "file" },
+    { "name": "package-lock.json", "type": "file" },
+    { "name": "package.json", "type": "file" },
+    { "name": "paymentTry.js", "type": "file" },
+    { "name": "postcss.config.js", "type": "file" },
+    { "name": "RegisterPage.js", "type": "file" },
+    { "name": "subs.js", "type": "file" },
+    { "name": "tailwind.config.js", "type": "file" },
+    { "name": "tsconfig.app.json", "type": "file" },
+    { "name": "tsconfig.json", "type": "file" },
+    { "name": "tsconfig.node.json", "type": "file" }
+  ]
+}

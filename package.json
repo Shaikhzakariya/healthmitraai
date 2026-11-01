@@ -4,7 +4,7 @@
   "private": true,
   "dependencies": {
     "@capacitor/android": "^7.4.3",
-    "@capacitor/cli": "^7.4.3",
+    "@capacitor/cli": "^7.6.7",
     "@capacitor/core": "^7.4.3",
     "@headlessui/react": "^2.2.9",
     "axios": "^1.13.2",
