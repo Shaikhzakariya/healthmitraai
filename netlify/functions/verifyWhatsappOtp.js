@@ -27,7 +27,7 @@ export async function handler(event) {
     const url = `https://cpaas.messagecentral.com/verification/v3/validateOtp?` +
       `verificationId=${encodeURIComponent(verificationId)}` +
       `&code=${otp}` +
-      `&flowType=WHATSAPP`;  // Critical for WhatsApp flow
+      `&flowType=SMS`;  // Critical for WhatsApp flow
 
     const response = await fetch(url, {
       method: "GET",
