@@ -1,5 +1,6 @@
 const MSG91_VERIFY_URL = 'https://api.msg91.com/api/v5/widget/verifyAccessToken';
 const REQUEST_TIMEOUT_MS = 8000;
+const JWT_REGEX = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 async function callMsg91Verify(authkey, accessToken) {
   const controller = new AbortController();
@@ -11,9 +12,9 @@ async function callMsg91Verify(authkey, accessToken) {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        authkey,
       },
       body: JSON.stringify({
-        authkey,
         'access-token': accessToken,
       }),
       signal: controller.signal,
@@ -44,7 +45,7 @@ exports.handler = async (event) => {
     };
   }
 
-  const authkey = process.env.MSG91_AUTH_KEY;
+  const authkey = String(process.env.MSG91_AUTH_KEY || '').trim();
   if (!authkey) {
     console.error('Missing MSG91_AUTH_KEY environment variable');
     return {
@@ -68,7 +69,7 @@ exports.handler = async (event) => {
   const accessToken = String(body.accessToken || '').trim();
   const normalizedPhone = String(body.phone || '').trim();
 
-  if (!accessToken || !/^91[6-9]\d{9}$/.test(normalizedPhone)) {
+  if (!JWT_REGEX.test(accessToken) || !/^91[6-9]\d{9}$/.test(normalizedPhone)) {
     return {
       statusCode: 422,
       headers,
@@ -77,14 +78,20 @@ exports.handler = async (event) => {
   }
 
   try {
-    let response = await callMsg91Verify(authkey, accessToken);
-
-    // Retry once on transient upstream 5xx or unparseable gateway response
-    if (response.status >= 500 || !response.data) {
-      response = await callMsg91Verify(authkey, accessToken);
-    }
+    const response = await callMsg91Verify(authkey, accessToken);
 
     if (!response.ok || !response.data) {
+      const upstreamMessage =
+        typeof response.data?.message === 'string' && response.data.message.trim()
+          ? response.data.message.trim()
+          : 'Token verification failed.';
+
+      console.error('MSG91 verifyAccessToken HTTP error:', {
+        status: response.status,
+        type: response.data?.type || null,
+        message: upstreamMessage,
+      });
+
       const statusCode =
         response.status === 401 || response.status === 403 || response.status === 422
           ? response.status
@@ -92,15 +99,40 @@ exports.handler = async (event) => {
       return {
         statusCode,
         headers,
-        body: JSON.stringify({ success: false, message: 'Token verification failed.' }),
+        body: JSON.stringify({ success: false, message: upstreamMessage }),
+      };
+    }
+
+    if (response.data.type !== 'success') {
+      const upstreamMessage =
+        typeof response.data.message === 'string' && response.data.message.trim()
+          ? response.data.message.trim()
+          : 'Token verification failed.';
+
+      console.error('MSG91 verifyAccessToken rejected token:', {
+        status: response.status,
+        type: response.data.type || null,
+        message: upstreamMessage,
+      });
+
+      return {
+        statusCode: 401,
+        headers,
+        body: JSON.stringify({
+          success: false,
+          verified: false,
+          message: upstreamMessage,
+        }),
       };
     }
 
     const verifiedPhone = String(response.data.message || '').trim();
-    const isMatch =
-      response.data.type === 'success' && verifiedPhone === normalizedPhone;
+    if (verifiedPhone !== normalizedPhone) {
+      console.warn('MSG91 verifyAccessToken phone mismatch:', {
+        status: response.status,
+        type: response.data.type,
+      });
 
-    if (!isMatch) {
       return {
         statusCode: 401,
         headers,

@@ -55,8 +55,6 @@ export async function handler(event) {
     }
 
     // 2. Double-check the access token (recommended)
-    // After getting accessToken successfully...
-
     const tokenRes = await fetch("https://api.msg91.com/api/v5/widget/verifyAccessToken", {
       method: "POST",
       headers: {
@@ -71,6 +69,7 @@ export async function handler(event) {
     const tokenData = await tokenRes.json();
     console.log("MSG91 Verify Access Token response:", tokenData);
 
+    // tokenData.message should be the verified mobile number (e.g. 917718826537)
     const verifiedPhone = String(tokenData.message || tokenData.data || "").replace(/\D/g, "");
     const expectedPhone = `91${phone}`;
 

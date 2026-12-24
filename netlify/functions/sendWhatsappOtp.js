@@ -2,7 +2,7 @@
 export async function handler(event) {
   try {
     const body = JSON.parse(event.body || "{}");
-    const phone = String(body.phone || "").trim(); // Expect 10-digit Indian number
+    const phone = body.phone; // Expect 10-digit string, e.g., "7718826537"
 
     if (!phone || phone.length !== 10 || !/^\d+$/.test(phone)) {
       return {
@@ -11,33 +11,38 @@ export async function handler(event) {
       };
     }
 
-    const authKey = process.env.MSG91_AUTH_KEY;
-    const widgetId = process.env.MSG91_WIDGET_ID;
+    const customerId = process.env.MESSAGE_CENTRAL_CUST_ID;
+    const authToken = process.env.MESSAGE_CENTRAL_PASS_KEY; // Direct JWT token
 
-    if (!authKey || !widgetId) {
+    if (!customerId) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "MSG91_AUTH_KEY or MSG91_WIDGET_ID env var missing" }),
+        body: JSON.stringify({ error: "MESSAGE_CENTRAL_CUST_ID env var missing" }),
+      };
+    }
+    if (!authToken) {
+      return {
+        statusCode: 500,
+        body: JSON.stringify({ error: "MESSAGE_CENTRAL_PASS_KEY (JWT) env var missing" }),
       };
     }
 
-    // MSG91 Widget expects identifier with country code (no +)
-    const identifier = `91${phone}`;
+    console.log("Using CUST_ID:", customerId.substring(0, 8) + "...");
+    console.log("Using authToken length:", authToken.length);
 
-    const response = await fetch("https://api.msg91.com/api/v5/widget/sendOtp", {
+    const url = `https://cpaas.messagecentral.com/verification/v3/send?countryCode=91&customerId=${encodeURIComponent(customerId)}&flowType=SMS&mobileNumber=${phone}`;
+
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        authkey: authKey,
+        "authToken": authToken,
       },
-      body: JSON.stringify({
-        widgetId: widgetId,
-        identifier: identifier,
-      }),
+      body: JSON.stringify({ type: "OTP" }),
     });
 
     const text = await response.text();
-    console.log("MSG91 Send OTP status:", response.status, "body:", text.substring(0, 300));
+    console.log("Send status:", response.status, "body preview:", text.substring(0, 200) + (text.length > 200 ? "..." : ""));
 
     let data;
     try {
@@ -45,12 +50,11 @@ export async function handler(event) {
     } catch (e) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "Invalid response from MSG91" }),
+        body: JSON.stringify({ error: "Invalid response from Message Central" }),
       };
     }
 
-    // Successful send returns type: "success" and message = reqId
-    if (data.type !== "success" || !data.message) {
+    if (!response.ok || data.responseCode !== 200) {
       return {
         statusCode: response.status || 500,
         body: JSON.stringify({
@@ -60,15 +64,23 @@ export async function handler(event) {
       };
     }
 
-    // data.message is the reqId that must be used in verify
-    const verificationId = data.message;
+    // Extract verificationId – this is REQUIRED for verification step
+    const verificationId = data.data?.verificationId;
+
+    if (!verificationId) {
+      console.error("No verificationId in successful response:", data);
+      return {
+        statusCode: 500,
+        body: JSON.stringify({ error: "OTP sent but no verificationId received" }),
+      };
+    }
 
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         success: true,
-        verificationId: verificationId, // this is actually the MSG91 reqId
+        verificationId: verificationId,
         message: "OTP sent successfully",
       }),
     };
