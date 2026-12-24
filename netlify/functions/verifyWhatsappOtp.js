@@ -1,8 +1,10 @@
 // netlify/functions/verifyWhatsappOtp.js
 export async function handler(event) {
   try {
-    const { phone, otp, verificationId, reqId } = JSON.parse(event.body || "{}");
-    const requestId = reqId || verificationId; // support both keys
+    const body = JSON.parse(event.body || "{}");
+    const phone = String(body.phone || "").trim();
+    const otp = String(body.otp || "").trim();
+    const requestId = body.reqId || body.verificationId; // support both keys
 
     if (!phone || !otp || !requestId) {
       return {
@@ -21,7 +23,7 @@ export async function handler(event) {
       };
     }
 
-    // 1. Verify OTP with MSG91 Widget
+    // 1. Verify OTP
     const verifyRes = await fetch("https://api.msg91.com/api/v5/widget/verifyOtp", {
       method: "POST",
       headers: {
@@ -38,10 +40,11 @@ export async function handler(event) {
     const verifyData = await verifyRes.json();
     console.log("MSG91 Verify OTP response:", verifyData);
 
-    // On success MSG91 returns an access-token (JWT) in message or access-token field
+    // Extract access token (MSG91 returns it in different places sometimes)
     const accessToken =
       verifyData["access-token"] ||
-      verifyData.message ||
+      verifyData.access_token ||
+      (typeof verifyData.message === "string" && verifyData.message.includes(".") ? verifyData.message : null) ||
       verifyData.data?.["access-token"];
 
     if (verifyData.type !== "success" || !accessToken) {
@@ -54,7 +57,7 @@ export async function handler(event) {
       };
     }
 
-    // 2. Double-check the access token (recommended)
+    // 2. Verify the access token (recommended)
     const tokenRes = await fetch("https://api.msg91.com/api/v5/widget/verifyAccessToken", {
       method: "POST",
       headers: {
@@ -69,14 +72,17 @@ export async function handler(event) {
     const tokenData = await tokenRes.json();
     console.log("MSG91 Verify Access Token response:", tokenData);
 
-    // tokenData.message should be the verified mobile number (e.g. 917718826537)
+    // tokenData.message is usually the full number like "917718826537"
     const verifiedPhone = String(tokenData.message || tokenData.data || "").replace(/\D/g, "");
     const expectedPhone = `91${phone}`;
 
-    if (
+    const phoneMatches =
       tokenData.type === "success" &&
-      (verifiedPhone === expectedPhone || verifiedPhone.endsWith(phone))
-    ) {
+      (verifiedPhone === expectedPhone ||
+        verifiedPhone.endsWith(phone) ||
+        verifiedPhone === phone);
+
+    if (phoneMatches) {
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json" },
@@ -93,10 +99,11 @@ export async function handler(event) {
       };
     }
 
+    // Token verification failed even though OTP was accepted
     return {
       statusCode: 401,
       body: JSON.stringify({
-        error: "OTP verification failed (token mismatch)",
+        error: "OTP verification failed (token / phone mismatch)",
         details: tokenData,
       }),
     };
