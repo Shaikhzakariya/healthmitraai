@@ -1,17 +1,13 @@
 // netlify/functions/verifyWhatsappOtp.js
 export async function handler(event) {
   try {
-    const body = JSON.parse(event.body || "{}");
-    const phone = String(body.phone || "").trim();
-    const otp = String(body.otp || "").trim();
-    const requestId = body.reqId || body.verificationId;
+    const { phone, otp, verificationId, reqId } = JSON.parse(event.body || "{}");
+    const requestId = reqId || verificationId; // support both keys
 
-    console.log("=== VERIFY REQUEST ===", { phone, otpLength: otp?.length, requestId });
-
-    if (!phone || phone.length !== 10 || !otp || !requestId) {
+    if (!phone || !otp || !requestId) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ error: "Phone (10 digits), OTP and verificationId required" }),
+        body: JSON.stringify({ error: "Phone, OTP, and reqId/verificationId required" }),
       };
     }
 
@@ -21,11 +17,11 @@ export async function handler(event) {
     if (!authKey || !widgetId) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "MSG91_AUTH_KEY or MSG91_WIDGET_ID missing" }),
+        body: JSON.stringify({ error: "MSG91 env vars missing" }),
       };
     }
 
-    // 1. Call MSG91 verifyOtp
+    // 1. Verify OTP with MSG91 Widget
     const verifyRes = await fetch("https://api.msg91.com/api/v5/widget/verifyOtp", {
       method: "POST",
       headers: {
@@ -33,28 +29,54 @@ export async function handler(event) {
         authkey: authKey,
       },
       body: JSON.stringify({
-        widgetId,
+        widgetId: widgetId,
         reqId: requestId,
-        otp,
+        otp: otp,
       }),
     });
 
     const verifyData = await verifyRes.json();
-    console.log("MSG91 verifyOtp FULL response →", JSON.stringify(verifyData, null, 2));
+    console.log("MSG91 Verify OTP response:", verifyData);
 
-    // Success condition
-    if (verifyData.type === "success") {
-      // Optional: try to extract access-token just for logging / future use
-      const accessToken =
-        verifyData["access-token"] ||
-        verifyData.access_token ||
-        (typeof verifyData.message === "string" && verifyData.message.includes(".") 
-          ? verifyData.message 
-          : null);
+    // On success MSG91 returns an access-token (JWT) in message or access-token field
+    const accessToken =
+      verifyData["access-token"] ||
+      verifyData.message ||
+      verifyData.data?.["access-token"];
 
-      console.log("OTP verified successfully. access-token present?", !!accessToken);
+    if (verifyData.type !== "success" || !accessToken) {
+      return {
+        statusCode: 401,
+        body: JSON.stringify({
+          error: verifyData.message || "Invalid or expired OTP",
+          details: verifyData,
+        }),
+      };
+    }
 
-      // We treat successful verifyOtp as enough for registration
+    // 2. Double-check the access token (recommended)
+    const tokenRes = await fetch("https://api.msg91.com/api/v5/widget/verifyAccessToken", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        authkey: authKey,
+      },
+      body: JSON.stringify({
+        "access-token": accessToken,
+      }),
+    });
+
+    const tokenData = await tokenRes.json();
+    console.log("MSG91 Verify Access Token response:", tokenData);
+
+    // tokenData.message should be the verified mobile number (e.g. 917718826537)
+    const verifiedPhone = String(tokenData.message || tokenData.data || "").replace(/\D/g, "");
+    const expectedPhone = `91${phone}`;
+
+    if (
+      tokenData.type === "success" &&
+      (verifiedPhone === expectedPhone || verifiedPhone.endsWith(phone))
+    ) {
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json" },
@@ -65,22 +87,21 @@ export async function handler(event) {
           data: {
             verificationStatus: "VERIFICATION_COMPLETED",
           },
-          phone: `91${phone}`,
+          phone: expectedPhone,
           message: "OTP verified successfully",
         }),
       };
     }
 
-    // Failed
     return {
       statusCode: 401,
       body: JSON.stringify({
-        error: verifyData.message || "Invalid or expired OTP",
-        details: verifyData,
+        error: "OTP verification failed (token mismatch)",
+        details: tokenData,
       }),
     };
   } catch (err) {
-    console.error("Verify handler error:", err);
+    console.error("Verify error:", err);
     return {
       statusCode: 500,
       body: JSON.stringify({ error: err.message }),
