@@ -1,110 +1,138 @@
+const MSG91_VERIFY_URL = 'https://api.msg91.com/api/v5/widget/verifyAccessToken';
+const REQUEST_TIMEOUT_MS = 8000;
+
+async function callMsg91Verify(authkey, accessToken) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(MSG91_VERIFY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        authkey,
+        'access-token': accessToken,
+      }),
+      signal: controller.signal,
+    });
+
+    const rawText = await res.text();
+    let data = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    return { ok: res.ok, status: res.status, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 exports.handler = async (event) => {
-  const headers = {
-    "Content-Type": "application/json",
-    "Cache-Control": "no-store",
-  };
+  const headers = { 'Content-Type': 'application/json' };
 
-  const response = (statusCode, data) => ({
-    statusCode,
-    headers,
-    body: JSON.stringify(data),
-  });
-
-  if (event.httpMethod !== "POST") {
-    return response(405, {
-      success: false,
-      message: "Method not allowed",
-    });
+  if (event.httpMethod !== 'POST') {
+    return {
+      statusCode: 405,
+      headers,
+      body: JSON.stringify({ success: false, message: 'Method not allowed' }),
+    };
   }
 
-  const authKey = process.env.MSG91_AUTH_KEY;
+  const authkey = process.env.MSG91_AUTH_KEY;
+  if (!authkey) {
+    console.error('Missing MSG91_AUTH_KEY environment variable');
+    return {
+      statusCode: 500,
+      headers,
+      body: JSON.stringify({ success: false, message: 'Server configuration error.' }),
+    };
+  }
 
-  if (!authKey) {
-    return response(500, {
-      success: false,
-      message: "Server configuration error",
-    });
+  let body;
+  try {
+    body = JSON.parse(event.body || '{}');
+  } catch {
+    return {
+      statusCode: 422,
+      headers,
+      body: JSON.stringify({ success: false, message: 'Invalid JSON request body.' }),
+    };
+  }
+
+  const accessToken = String(body.accessToken || '').trim();
+  const normalizedPhone = String(body.phone || '').trim();
+
+  if (!accessToken || !/^91[6-9]\d{9}$/.test(normalizedPhone)) {
+    return {
+      statusCode: 422,
+      headers,
+      body: JSON.stringify({ success: false, message: 'Invalid verification details.' }),
+    };
   }
 
   try {
-    const body = JSON.parse(event.body || "{}");
+    let response = await callMsg91Verify(authkey, accessToken);
 
-    const accessToken =
-      typeof body.accessToken === "string"
-        ? body.accessToken.trim()
-        : "";
-
-    const phone =
-      typeof body.phone === "string"
-        ? body.phone.trim()
-        : "";
-
-    if (!accessToken || !/^91[6-9]\d{9}$/.test(phone)) {
-      return response(422, {
-        success: false,
-        message: "Invalid verification details",
-      });
+    // Retry once on transient upstream 5xx or unparseable gateway response
+    if (response.status >= 500 || !response.data) {
+      response = await callMsg91Verify(authkey, accessToken);
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    let msg91Response;
-
-    try {
-      msg91Response = await fetch(
-        "https://api.msg91.com/api/v5/widget/verifyAccessToken",
-        {
-          method: "POST",
-          headers: {
-            authkey: authKey,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            "access-token": accessToken,
-          }),
-          signal: controller.signal,
-        }
-      );
-    } finally {
-      clearTimeout(timeout);
+    if (!response.ok || !response.data) {
+      const statusCode =
+        response.status === 401 || response.status === 403 || response.status === 422
+          ? response.status
+          : 502;
+      return {
+        statusCode,
+        headers,
+        body: JSON.stringify({ success: false, message: 'Token verification failed.' }),
+      };
     }
 
-    const result = await msg91Response.json();
+    const verifiedPhone = String(response.data.message || '').trim();
+    const isMatch =
+      response.data.type === 'success' && verifiedPhone === normalizedPhone;
 
-    const verifiedPhone = String(result?.message || "").trim();
-
-    const verified =
-      msg91Response.ok &&
-      result?.type === "success" &&
-      verifiedPhone === phone;
-
-    if (!verified) {
-      return response(401, {
-        success: false,
-        verified: false,
-        message: "OTP verification failed",
-      });
+    if (!isMatch) {
+      return {
+        statusCode: 401,
+        headers,
+        body: JSON.stringify({
+          success: false,
+          verified: false,
+          message: 'OTP verification did not match mobile number.',
+        }),
+      };
     }
 
-    return response(200, {
-      success: true,
-      verified: true,
-      phone: verifiedPhone,
-    });
-
-  } catch (error) {
-    return response(
-      error.name === "AbortError" ? 504 : 500,
-      {
+    return {
+      statusCode: 200,
+      headers,
+      body: JSON.stringify({
+        success: true,
+        verified: true,
+        phone: verifiedPhone,
+      }),
+    };
+  } catch (err) {
+    const isTimeout = err?.name === 'AbortError';
+    console.error('verifyMsg91AccessToken error:', isTimeout ? 'Request timeout' : err?.message);
+    return {
+      statusCode: isTimeout ? 504 : 502,
+      headers,
+      body: JSON.stringify({
         success: false,
-        message:
-          error.name === "AbortError"
-            ? "MSG91 verification timed out"
-            : "Server verification failed",
-      }
-    );
+        message: isTimeout
+          ? 'Verification timed out. Please try again.'
+          : 'Unable to reach OTP verification service.',
+      }),
+    };
   }
 };

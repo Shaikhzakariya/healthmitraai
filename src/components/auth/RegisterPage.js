@@ -148,112 +148,102 @@ const RegisterPage = ({ onNavigate, onRegister, onGoogleLogin }) => {
     setError('');
   };
 
-const handleSendOtp = async (e) => {
-  e.preventDefault();
-  if (!phone || phone.length !== 10) {
-    setError('Please enter a valid 10-digit phone number.');
-    return;
-  }
-  if (resendCooldown > 0) {
-    setError(`Please wait ${resendCooldown} seconds before requesting a new OTP.`);
-    return;
-  }
-
-  setOtpLoading(true);
-  setError('');
-
-  try {
-    // 1. Check if user already exists
-    const checkResponse = await fetch('/.netlify/functions/checkUserExists', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, email: email.trim() || null }),
-    });
-
-    const checkData = await checkResponse.json();
-
-    if (checkData.exists) {
-      setError(checkData.message || 'This phone number or email is already registered.');
-      setOtpLoading(false);
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    if (!phone || phone.length !== 10) {
+      setError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (resendCooldown > 0) {
+      setError(`Please wait ${resendCooldown} seconds before requesting a new OTP.`);
       return;
     }
 
-    // 2. Send OTP via MSG91
-    const response = await fetch('/.netlify/functions/sendWhatsappOtp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone }),
-    });
+    setOtpLoading(true);
+    setError('');
 
-    const data = await response.json();
+    try {
+      const checkResponse = await fetch('/.netlify/functions/checkUserExists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, email: email.trim() || null }),
+      });
 
-    if (response.ok && data.success && (data.reqId || data.verificationId)) {
-      setVerificationId(data.reqId || data.verificationId);
-      setIsOtpSent(true);
-      setOtpExpiryTime(60);           // adjust if your widget expiry is different
-      setError('');
-      setOtp('');
-    } else {
-      setError(data.error || 'Failed to send OTP. Please try again.');
-      setResendCooldown(15);
-    }
-  } catch (err) {
-    console.error("OTP Send Error:", err);
-    setError('Network error. Please try again.');
-    setResendCooldown(15);
-  } finally {
-    setOtpLoading(false);
-  }
-};
-const handleVerifyOtp = async (e) => {
-  e.preventDefault();
-  if (!otp || otp.length < 4) {          // MSG91 can be 4 or 6 digits depending on widget setting
-    setError('Please enter the complete OTP.');
-    return;
-  }
+      const checkData = await checkResponse.json();
 
-  setOtpLoading(true);
-  setError('');
-
-  try {
-    const response = await fetch('/.netlify/functions/verifyWhatsappOtp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone,
-        otp,
-        verificationId,   // still works
-        reqId: verificationId,
-      }),
-    });
-
-    const data = await response.json();
-
-    if (
-      response.ok &&
-      (data.success === true || data.responseCode === 200) &&
-      (data.data?.verificationStatus === 'VERIFICATION_COMPLETED' || data.verified === true)
-    ) {
-      setIsVerified(true);
-      setIsOtpSent(false);
-      setOtpExpiryTime(0);
-      setError('');
-    } else {
-      const msg = data.error || data.message || 'Invalid OTP.';
-      setError(msg);
-      if (msg.toLowerCase().includes('expired') || msg.toLowerCase().includes('invalid')) {
-        setResendCooldown(60);
-        setIsOtpSent(false);
-        setOtp('');
+      if (checkData.exists) {
+        setError(checkData.message || 'This phone number or email is already registered.');
+        setOtpLoading(false);
+        return;
       }
+
+      const response = await fetch('/.netlify/functions/sendWhatsappOtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success && data.verificationId) {
+        setVerificationId(data.verificationId);
+        setIsOtpSent(true);
+        setOtpExpiryTime(60);
+        setError('');
+        setOtp('');
+      } else {
+        setError(data.error || 'Failed to send OTP. Please try again.');
+        setResendCooldown(15);
+      }
+    } catch (err) {
+      console.error("OTP Send Error:", err);
+      setError('Network error. Please try again.');
+      setResendCooldown(15);
+    } finally {
+      setOtpLoading(false);
     }
-  } catch (err) {
-    setError('Verification failed. Please try again.');
-    setResendCooldown(15);
-  } finally {
-    setOtpLoading(false);
-  }
-};
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!otp || otp.length !== 4) {
+      setError('Please enter the complete 4-digit OTP.');
+      return;
+    }
+
+    setOtpLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch('/.netlify/functions/verifyWhatsappOtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp, verificationId }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.responseCode === 200 && data.data?.verificationStatus === 'VERIFICATION_COMPLETED') {
+        setIsVerified(true);
+        setIsOtpSent(false);
+        setOtpExpiryTime(0);
+        setError('');
+      } else {
+        const msg = data.message || 'Invalid OTP.';
+        setError(msg);
+        if (msg.includes('expired') || msg.includes('invalid')) {
+          setResendCooldown(60);
+          setIsOtpSent(false);
+          setOtp('');
+        }
+      }
+    } catch (err) {
+      setError('Verification failed. Please try again.');
+      setResendCooldown(15);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
