@@ -2,14 +2,16 @@
 export async function handler(event) {
   try {
     const body = JSON.parse(event.body || "{}");
-    const phone = String(body.phone || "").trim();
+    const phone = String(body.phone || "").trim();           // 10-digit
     const otp = String(body.otp || "").trim();
-    const requestId = body.reqId || body.verificationId; // support both keys
+    const requestId = body.reqId || body.verificationId;
 
-    if (!phone || !otp || !requestId) {
+    console.log("Incoming verify request →", { phone, otp, requestId });
+
+    if (!phone || phone.length !== 10 || !otp || !requestId) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ error: "Phone, OTP, and reqId/verificationId required" }),
+        body: JSON.stringify({ error: "Phone (10 digits), OTP and verificationId are required" }),
       };
     }
 
@@ -19,11 +21,11 @@ export async function handler(event) {
     if (!authKey || !widgetId) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: "MSG91 env vars missing" }),
+        body: JSON.stringify({ error: "MSG91_AUTH_KEY or MSG91_WIDGET_ID missing" }),
       };
     }
 
-    // 1. Verify OTP
+    // ---------- 1. Call MSG91 verifyOtp ----------
     const verifyRes = await fetch("https://api.msg91.com/api/v5/widget/verifyOtp", {
       method: "POST",
       headers: {
@@ -31,21 +33,29 @@ export async function handler(event) {
         authkey: authKey,
       },
       body: JSON.stringify({
-        widgetId: widgetId,
+        widgetId,
         reqId: requestId,
-        otp: otp,
+        otp,
       }),
     });
 
     const verifyData = await verifyRes.json();
-    console.log("MSG91 Verify OTP response:", verifyData);
+    console.log("MSG91 verifyOtp response →", JSON.stringify(verifyData, null, 2));
 
-    // Extract access token (MSG91 returns it in different places sometimes)
-    const accessToken =
+    // Extract access-token (MSG91 returns it in different places)
+    let accessToken =
       verifyData["access-token"] ||
       verifyData.access_token ||
-      (typeof verifyData.message === "string" && verifyData.message.includes(".") ? verifyData.message : null) ||
-      verifyData.data?.["access-token"];
+      verifyData.data?.["access-token"] ||
+      verifyData.data?.access_token;
+
+    // Very common: when type === "success", the JWT is in the "message" field
+    if (!accessToken && verifyData.type === "success" && typeof verifyData.message === "string") {
+      // JWT always contains two dots
+      if (verifyData.message.split(".").length === 3) {
+        accessToken = verifyData.message;
+      }
+    }
 
     if (verifyData.type !== "success" || !accessToken) {
       return {
@@ -57,7 +67,9 @@ export async function handler(event) {
       };
     }
 
-    // 2. Verify the access token (recommended)
+    console.log("Extracted access-token (first 30 chars):", accessToken.substring(0, 30) + "...");
+
+    // ---------- 2. Verify the access token ----------
     const tokenRes = await fetch("https://api.msg91.com/api/v5/widget/verifyAccessToken", {
       method: "POST",
       headers: {
@@ -70,17 +82,19 @@ export async function handler(event) {
     });
 
     const tokenData = await tokenRes.json();
-    console.log("MSG91 Verify Access Token response:", tokenData);
+    console.log("MSG91 verifyAccessToken response →", JSON.stringify(tokenData, null, 2));
 
-    // tokenData.message is usually the full number like "917718826537"
-    const verifiedPhone = String(tokenData.message || tokenData.data || "").replace(/\D/g, "");
-    const expectedPhone = `91${phone}`;
+    // tokenData.message usually contains the full number like "917718826537"
+    const verifiedRaw = String(tokenData.message || tokenData.data || tokenData.mobile || "").trim();
+    const verifiedDigits = verifiedRaw.replace(/\D/g, "");
 
+    const expectedFull = `91${phone}`;
     const phoneMatches =
       tokenData.type === "success" &&
-      (verifiedPhone === expectedPhone ||
-        verifiedPhone.endsWith(phone) ||
-        verifiedPhone === phone);
+      (verifiedDigits === expectedFull ||
+        verifiedDigits === phone ||
+        verifiedDigits.endsWith(phone) ||
+        verifiedRaw.includes(phone));
 
     if (phoneMatches) {
       return {
@@ -93,22 +107,26 @@ export async function handler(event) {
           data: {
             verificationStatus: "VERIFICATION_COMPLETED",
           },
-          phone: expectedPhone,
+          phone: expectedFull,
           message: "OTP verified successfully",
         }),
       };
     }
 
-    // Token verification failed even though OTP was accepted
+    // Phone mismatch or token verification failed
     return {
       statusCode: 401,
       body: JSON.stringify({
-        error: "OTP verification failed (token / phone mismatch)",
-        details: tokenData,
+        error: "Verification unauthorized. Please request a new OTP",
+        details: {
+          tokenData,
+          expected: expectedFull,
+          received: verifiedDigits || verifiedRaw,
+        },
       }),
     };
   } catch (err) {
-    console.error("Verify error:", err);
+    console.error("Verify handler error:", err);
     return {
       statusCode: 500,
       body: JSON.stringify({ error: err.message }),
